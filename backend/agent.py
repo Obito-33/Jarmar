@@ -10,7 +10,8 @@ from typing import Any
 
 from backend.ai.router import AIProviderError, agent_completion
 from backend.github import GitHubInspectionError, inspect_public_repository
-from backend.languages import list_languages\nfrom backend.workspaces import (
+from backend.languages import list_languages
+from backend.workspaces import (
     IGNORED_NAMES, MAX_FILE_BYTES, WorkspaceError, _root,
     list_files, read_file, write_file,
 )
@@ -145,8 +146,9 @@ async def run_task(
         raise ValueError("Task cannot be empty.")
     _root(workspace_id)
     messages = [
-        {"role": "system", "content": SYSTEM},
-        {"role": "user", "content": f"Goal: {task.strip()[:12000]}\nInspect the project and complete the goal."},
+        {"role": "system", "content": SYSTEM + "\n\nPROGRAMMING LANGUAGE INTELLIGENCE:\n" + json.dumps(list_languages(), ensure_ascii=False) + "\nUnderstand Tamil, Tanglish, and English when supported by the selected model. Detect language using manifests and source, not extensions alone. Produce idiomatic beginner-to-advanced code, explain assumptions, review edge cases, and select project-native checks. Check toolchain availability before claiming execution. Never install tools or run arbitrary commands; disclose unavailable toolchains and tests not run."},
+        {"role": "user", "content": f"Goal: {task.strip()[:12000]}
+Inspect the project and complete the goal."},
     ]
     log: list[dict[str, str]] = []
     plan: list[str] = []
@@ -210,7 +212,8 @@ async def run_task(
         messages.extend([
             {"role": "assistant", "content": json.dumps(decision, ensure_ascii=False)},
             {"role": "user", "content": "Tool result: " + json.dumps(result, ensure_ascii=False)[:12000]
-             + "\nContinue the original goal or return final JSON."},
+             + "
+Continue the original goal or return final JSON."},
         ])
     return {
         "status": "step_limit",
