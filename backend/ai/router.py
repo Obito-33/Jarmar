@@ -69,3 +69,26 @@ async def chat_completion(message: str) -> dict[str, str]:
         return {"reply": reply, "model": str(data.get("model", model))}
     except (httpx.HTTPError, KeyError, IndexError, TypeError, ValueError) as exc:
         raise AIProviderError(f"AI provider request failed: {exc}") from exc
+
+
+async def agent_completion(messages: list[dict[str, str]]) -> dict[str, str]:
+    """Run one bounded agent reasoning step using the configured provider."""
+    base_url, api_key, model, timeout, _ = _settings()
+    if not base_url or not model:
+        raise AIProviderError("Set MODX_API_BASE_URL and MODX_MODEL in .env.")
+    headers = {"Content-Type": "application/json"}
+    if api_key:
+        headers["Authorization"] = f"Bearer {api_key}"
+    payload = {"model": model, "messages": messages, "temperature": 0.1,
+               "response_format": {"type": "json_object"}}
+    try:
+        async with httpx.AsyncClient(timeout=timeout) as client:
+            response = await client.post(f"{base_url}/chat/completions", headers=headers, json=payload)
+            response.raise_for_status()
+            data = response.json()
+        reply = data["choices"][0]["message"]["content"]
+        if not isinstance(reply, str) or not reply.strip():
+            raise ValueError("Provider returned an empty response.")
+        return {"reply": reply, "model": str(data.get("model", model))}
+    except (httpx.HTTPError, KeyError, IndexError, TypeError, ValueError) as exc:
+        raise AIProviderError(f"Agent model request failed: {exc}") from exc
