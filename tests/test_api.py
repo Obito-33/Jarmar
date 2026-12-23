@@ -64,3 +64,15 @@ def test_language_toolchain_and_manifest_detection_endpoints():
     assert {"rust", "javascript", "typescript"} <= {
         item["id"] for item in detected.json()["detected"]
     }
+
+
+def test_language_server_discovery_endpoints():
+    with TestClient(app) as client:
+        all_servers = client.get("/api/languages/servers")
+        selected = client.post("/api/languages/servers/check", json={"language_ids": ["python", "rust"]})
+        invalid = client.post("/api/languages/servers/check", json={"language_ids": ["made-up"]})
+    assert all_servers.status_code == 200
+    assert len(all_servers.json()["languages"]) == 26
+    assert selected.status_code == 200
+    assert [item["id"] for item in selected.json()["languages"]] == ["python", "rust"]
+    assert invalid.status_code == 422
