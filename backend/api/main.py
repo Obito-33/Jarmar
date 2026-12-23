@@ -5,6 +5,7 @@ from contextlib import asynccontextmanager
 from typing import AsyncIterator
 
 from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 from backend.ai.router import AIProviderError, chat_completion, get_model_status
@@ -22,6 +23,16 @@ app = FastAPI(
     version="0.1.0",
     description="Local-first API foundation for the MODX personal AI workspace.",
     lifespan=lifespan,
+)
+
+
+# Allow only the local Vite development origin. The API itself must remain loopback-only.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://127.0.0.1:5173", "http://localhost:5173"],
+    allow_credentials=False,
+    allow_methods=["GET", "POST"],
+    allow_headers=["Content-Type"],
 )
 
 
