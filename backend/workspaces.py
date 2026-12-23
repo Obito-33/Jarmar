@@ -5,9 +5,12 @@ resolved and checked against its registered root to prevent traversal/symlink es
 """
 from __future__ import annotations
 
+import hashlib
 import os
 import re
 import shutil
+import tempfile
+import uuid
 from pathlib import Path
 from datetime import datetime, timezone
 
@@ -107,6 +110,55 @@ def read_file(workspace_id: str, relative_path: str) -> dict[str, str]:
 
 
 
+
+def _backup_identity(relative_path: str) -> str:
+    """Stable short identity for a workspace-relative path (not just its basename)."""
+    return hashlib.sha256(relative_path.encode("utf-8")).hexdigest()[:12]
+
+
+def _backup_dir(root: Path) -> Path:
+    backup_dir = root / ".jarmar-backups"
+    if backup_dir.is_symlink():
+        raise WorkspaceError("Backup folder is not safe to access.")
+    backup_dir.mkdir(exist_ok=True)
+    if not backup_dir.is_dir():
+        raise WorkspaceError("Backup folder is not safe to access.")
+    try:
+        backup_dir.resolve(strict=True).relative_to(root)
+    except (OSError, ValueError) as exc:
+        raise WorkspaceError("Backup folder is outside the workspace.") from exc
+    return backup_dir
+
+
+def _create_backup(root: Path, target: Path, relative_path: str) -> str:
+    """Copy an existing file to a collision-resistant, path-specific backup."""
+    backup_dir = _backup_dir(root)
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+    identity = _backup_identity(relative_path)
+    backup_id = f"{stamp}-{identity}-{uuid.uuid4().hex[:8]}-{target.name}.bak"
+    shutil.copy2(target, backup_dir / backup_id)
+    return backup_id
+
+
+def _atomic_write(target: Path, content: str) -> None:
+    """Write beside the destination and atomically replace it after a full flush."""
+    temporary = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w", encoding="utf-8", newline="", dir=target.parent,
+            prefix=f".jarmar-{target.name}-", suffix=".tmp", delete=False,
+        ) as handle:
+            temporary = Path(handle.name)
+            handle.write(content)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(temporary, target)
+    except OSError:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
+        raise
+
+
 def list_backups(workspace_id: str, relative_path: str) -> list[dict[str, str]]:
     _, root, target = _target(workspace_id, relative_path)
     if not relative_path or not target.is_file():
@@ -116,18 +168,23 @@ def list_backups(workspace_id: str, relative_path: str) -> list[dict[str, str]]:
         return []
     if backup_dir.is_symlink() or not backup_dir.is_dir():
         raise WorkspaceError("Backup folder is not safe to access.")
-    suffix = f"-{target.name}.bak"
+    identity = _backup_identity(target.relative_to(root).as_posix())
+    pattern = re.compile(
+        r"^(\d{8}T\d{12}Z)-" + re.escape(identity)
+        + r"-[0-9a-f]{8}-" + re.escape(target.name) + r"\.bak$"
+    )
     results: list[dict[str, str]] = []
     for item in backup_dir.iterdir():
-        if not item.is_file() or item.is_symlink() or not item.name.endswith(suffix):
+        if not item.is_file() or item.is_symlink():
             continue
-        if not re.fullmatch(r"\d{8}T\d{12}Z-" + re.escape(target.name) + r"\.bak", item.name):
+        match = pattern.fullmatch(item.name)
+        if not match:
             continue
         try:
             item.resolve(strict=True).relative_to(backup_dir.resolve(strict=True))
         except (OSError, ValueError):
             continue
-        results.append({"id": item.name, "created_at": item.name[:22]})
+        results.append({"id": item.name, "created_at": match.group(1)})
     return sorted(results, key=lambda item: item["id"], reverse=True)[:30]
 
 
@@ -135,8 +192,13 @@ def restore_backup(workspace_id: str, relative_path: str, backup_id: str) -> dic
     _, root, target = _target(workspace_id, relative_path)
     if not relative_path or target == root or not target.parent.is_dir():
         raise WorkspaceError("Select a valid file in the registered workspace.")
-    if not re.fullmatch(r"\d{8}T\d{12}Z-" + re.escape(target.name) + r"\.bak", backup_id):
-        raise WorkspaceError("Invalid backup identifier.")
+    identity = _backup_identity(target.relative_to(root).as_posix())
+    pattern = re.compile(
+        r"^\d{8}T\d{12}Z-" + re.escape(identity)
+        + r"-[0-9a-f]{8}-" + re.escape(target.name) + r"\.bak$"
+    )
+    if not pattern.fullmatch(backup_id):
+        raise WorkspaceError("Backup identifier does not belong to this file.")
     backup_dir = root / ".jarmar-backups"
     if backup_dir.is_symlink() or not backup_dir.is_dir():
         raise WorkspaceError("Backup folder is missing or not safe to access.")
@@ -153,11 +215,13 @@ def restore_backup(workspace_id: str, relative_path: str, backup_id: str) -> dic
     except (OSError, UnicodeDecodeError) as exc:
         raise WorkspaceError("Backup is not readable UTF-8 text.") from exc
     if target.exists():
-        stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
-        backup_dir.mkdir(exist_ok=True)
-        shutil.copy2(target, backup_dir / f"{stamp}-{target.name}.bak")
-    target.write_text(restored, encoding="utf-8")
+        _create_backup(root, target, target.relative_to(root).as_posix())
+    try:
+        _atomic_write(target, restored)
+    except OSError as exc:
+        raise WorkspaceError("Could not restore this backup safely.") from exc
     return {"path": target.relative_to(root).as_posix(), "restored": "true"}
+
 
 
 def write_file(workspace_id: str, relative_path: str, content: str) -> dict[str, str]:
@@ -168,8 +232,19 @@ def write_file(workspace_id: str, relative_path: str, content: str) -> dict[str,
         raise WorkspaceError("The selected path is not a file.")
     if not target.parent.exists() or not target.parent.is_dir():
         raise WorkspaceError("Parent folder must already exist.")
+    existed = target.is_file()
+    relative = target.relative_to(root).as_posix()
+    backup_id = _create_backup(root, target, relative) if existed else None
     try:
-        target.write_text(content, encoding="utf-8")
+        _atomic_write(target, content)
     except OSError as exc:
-        raise WorkspaceError("Could not save this file.") from exc
-    return {"workspace_id": item["id"], "path": target.relative_to(root).as_posix(), "saved": "true"}
+        raise WorkspaceError("Could not save this file safely.") from exc
+    result = {
+        "workspace_id": item["id"],
+        "path": relative,
+        "saved": "true",
+        "backup_created": str(existed).lower(),
+    }
+    if backup_id:
+        result["backup_id"] = backup_id
+    return result
