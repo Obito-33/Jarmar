@@ -14,8 +14,8 @@ JARMAR is a localhost-first personal AI workspace combining authorized AI provid
 - Editor change preview, per-file backup history and explicit restore; restoring a version first preserves the current file as another backup.
 
 ## Programming language intelligence
-- A 26-language catalogue covers Python, C, Java, C++, C#, JavaScript, R, SQL, Rust, PHP, Visual Basic, Go, TypeScript, Swift, Kotlin, Ruby, Dart, MATLAB, Fortran, Delphi/Object Pascal, HTML, CSS, Shell/Bash, Perl, Lua and Haskell.
-- API: `GET /api/languages`, `GET /api/languages/{language_id}`, and `POST /api/languages/detect` with `{\"paths\":[...]}`. Detection is an extension-based hint and should be confirmed against project manifests and source.
+- A 26-language catalogue covers Python, C, Java, C++, C#, JavaScript, R, SQL, Rust, PHP, Visual Basic, Go, TypeScript, Swift, Kotlin, Ruby, Dart, MATLAB, Fortran, Delphi/Object Pascal, HTML, CSS, Shell/Bash, Perl, Lua and Haskell. It includes manifest-aware project detection and PATH-only toolchain availability checks.
+- API: `GET /api/languages`, `GET /api/languages/{language_id}`, `POST /api/languages/detect`, `GET /api/languages/toolchains`, and `POST /api/languages/toolchains/check`. Detection uses source extensions and common project manifests. Toolchain checks only look up fixed executable names on PATH; they do not run compilers.
 - The coding agent receives language-aware instructions: understand supported Tamil/Tanglish/English input through the selected model, choose idiomatic project-native approaches, and disclose missing toolchains or tests not run.
 - This catalogue does not mean every compiler/SDK is installed or that perfect proficiency is guaranteed. Actual language depth depends on the selected AI model, current documentation, and available local toolchains.
 
