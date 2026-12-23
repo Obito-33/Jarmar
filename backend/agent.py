@@ -16,7 +16,7 @@ Return exactly one JSON tool call per turn:
 {"tool":"read_file","args":{"path":"relative/file"}}
 {"tool":"search_files","args":{"query":"text"}}\n{"tool":"inspect_github","args":{"repository":"owner/repository"}}
 {"tool":"write_file","args":{"path":"relative/file","content":"complete UTF-8 content"}}
-When finished return {"final":"result","summary":["completed item"]}.
+Include a concise "plan" array with the first tool call. When finished return {"final":"result","summary":["completed item"]}.
 Do not ask routine questions. Use sensible defaults. Work only inside the registered workspace.
 Never read credentials or hidden folders. Never delete files, run shell commands, install packages,
 publish/deploy, send external messages, or access arbitrary network resources. No malware,
@@ -99,4 +99,4 @@ async def run_task(workspace_id: str, task: str, provider_id: str | None = None)
         log.append({"step":str(step),"tool":str(tool),"status":"blocked" if "error" in result else "ok"})
         messages.extend([{"role":"assistant","content":json.dumps(decision,ensure_ascii=False)},
                          {"role":"user","content":"Tool result: "+json.dumps(result,ensure_ascii=False)[:12000]+"\\nContinue the original goal or return final JSON."}])
-    return {"status":"step_limit","final":"Stopped at the safe 12-step limit; review progress and run a follow-up task.","summary":[],"steps":log,"model":response.get("model","unknown")}
+    return {"status":"step_limit","final":"Stopped at the safe 12-step limit; review progress and run a follow-up task.","plan":plan,"summary":[],"steps":log,"model":response.get("model","unknown")}
