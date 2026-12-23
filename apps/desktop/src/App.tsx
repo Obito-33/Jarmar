@@ -57,7 +57,10 @@ function CodingWorkspace() {
   const [content, setContent] = useState("");
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState("");\n  const [agentTask, setAgentTask] = useState("");\n  const [agentBusy, setAgentBusy] = useState(false);\n  const [agentResult, setAgentResult] = useState("");
+  const [notice, setNotice] = useState("");
+  const [agentTask, setAgentTask] = useState("");
+  const [agentBusy, setAgentBusy] = useState(false);
+  const [agentResult, setAgentResult] = useState("");
 
   async function loadProjects() {
     const rows = await api<Workspace[]>("/api/workspaces");
@@ -94,7 +97,19 @@ function CodingWorkspace() {
     } catch (e) { setNotice(e instanceof Error ? e.message : "Could not register folder."); }
     finally { setBusy(false); }
   }
-  async function runOneShot() {\n    if (!selected || !agentTask.trim() || agentBusy) return;\n    setAgentBusy(true); setAgentResult(""); setNotice("");\n    try {\n      const result = await api<{status:string;final:string;summary?:string[];steps?:{step:string;tool:string;status:string}[]}>("/api/agent/run", { method:"POST", body:JSON.stringify({workspace_id:selected,task:agentTask.trim()}) });\n      setAgentResult(result.final + (result.summary?.length ? "\\n\\n" + result.summary.map(x=>"• "+x).join("\\n") : "") + "\\n\\nSteps: " + (result.steps?.length || 0));\n      if (listing) await browse(selected, listing.path);\n    } catch(e) { setAgentResult(e instanceof Error ? e.message : "Agent task failed."); }\n    finally { setAgentBusy(false); }\n  }\n  async function saveFile() {
+  async function runOneShot() {
+    if (!selected || !agentTask.trim() || agentBusy) return;
+    setAgentBusy(true); setAgentResult(""); setNotice("");
+    try {
+      const result = await api<{status:string;final:string;summary?:string[];steps?:{step:string;tool:string;status:string}[]}>("/api/agent/run", {
+        method: "POST", body: JSON.stringify({ workspace_id: selected, task: agentTask.trim() })
+      });
+      setAgentResult([result.final, ...(result.summary || []), `Steps completed: ${result.steps?.length || 0}`].join("\n"));
+      if (listing) await browse(selected, listing.path);
+    } catch (e) { setAgentResult(e instanceof Error ? e.message : "Agent task failed."); }
+    finally { setAgentBusy(false); }
+  }
+  async function saveFile() {
     if (!selected || !filePath) return;
     setBusy(true); setNotice("");
     try {
@@ -113,7 +128,13 @@ function CodingWorkspace() {
       <input value={folderPath} onChange={e=>setFolderPath(e.target.value)} placeholder="Absolute folder path (example: C:\\Users\\You\\Projects\\app)" />
       <button onClick={()=>void registerFolder()} disabled={busy || !folderPath.trim()}><Plus size={15}/> Add folder</button>
     </div>
-    <div className="oneshot-panel">\n      <div><div className="eyebrow">ONE-SHOT AUTONOMOUS TASK</div><h2>Give JARMAR the goal. It handles the steps.</h2><p>It can inspect, search, create and update project files in this registered folder. Existing files get a backup first.</p></div>\n      <textarea value={agentTask} onChange={e=>setAgentTask(e.target.value)} placeholder="Example: Inspect this project, find the startup bug, fix it, and update the README." rows={3}/>\n      <button onClick={()=>void runOneShot()} disabled={!selected||!agentTask.trim()||agentBusy}><Sparkles size={15}/>{agentBusy?"Working through the task…":"Run task once"}</button>\n      {agentResult&&<pre className="oneshot-result">{agentResult}</pre>}\n    </div>\n    <div className="ide-shell">
+    <div className="oneshot-panel">
+      <div><div className="eyebrow">ONE-SHOT AUTONOMOUS TASK</div><h2>Give JARMAR the goal. It handles the steps.</h2><p>It can inspect, search, create and update project files in this registered folder. Existing files get a backup first.</p></div>
+      <textarea value={agentTask} onChange={e=>setAgentTask(e.target.value)} placeholder="Example: Inspect this project, find the startup bug, fix it, and update the README." rows={3}/>
+      <button onClick={()=>void runOneShot()} disabled={!selected||!agentTask.trim()||agentBusy}><Sparkles size={15}/>{agentBusy?"Working through the task…":"Run task once"}</button>
+      {agentResult&&<pre className="oneshot-result">{agentResult}</pre>}
+    </div>
+    <div className="ide-shell">
       <aside className="file-panel">
         <div className="file-panel-head"><b>PROJECTS</b><button className="icon-btn" onClick={()=>void loadProjects()} title="Refresh"><RefreshCw size={14}/></button></div>
         <select value={selected} onChange={e=>void browse(e.target.value)} aria-label="Select project">
