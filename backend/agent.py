@@ -110,6 +110,11 @@ def validate_project(workspace_id: str) -> dict[str, Any]:
             file.resolve(strict=True).relative_to(root)
         except (OSError, ValueError):
             continue
+        try:
+            if file.stat().st_size > MAX_FILE_BYTES:
+                continue
+        except OSError:
+            continue
         suffix = file.suffix.lower()
         if suffix == ".py":
             try:
