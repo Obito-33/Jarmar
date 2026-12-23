@@ -3,8 +3,6 @@ from __future__ import annotations
 
 import json
 import re
-import shutil
-from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -185,17 +183,7 @@ async def run_task(
                 content = args.get("content")
                 if not isinstance(content, str) or len(content.encode("utf-8")) > MAX_FILE_BYTES:
                     raise WorkspaceError("File must be text and no larger than 1 MB.")
-                root = _root(workspace_id)[1]
-                target = (root / path).resolve(strict=False)
-                target.relative_to(root)
-                existed = target.is_file()
-                if existed:
-                    backup_dir = root / ".jarmar-backups"
-                    backup_dir.mkdir(exist_ok=True)
-                    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
-                    shutil.copy2(target, backup_dir / f"{stamp}-{target.name}.bak")
                 result = write_file(workspace_id, path, content)
-                result["backup_created"] = str(existed).lower()
             else:
                 raise WorkspaceError(
                     "Unknown tool. Available: list_files, read_file, search_files, "
