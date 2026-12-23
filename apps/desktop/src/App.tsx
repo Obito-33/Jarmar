@@ -61,7 +61,11 @@ function CodingWorkspace() {
   const [agentTask, setAgentTask] = useState("");
   const [agentBusy, setAgentBusy] = useState(false);
   const [agentResult, setAgentResult] = useState("");
+  const [agentHistory, setAgentHistory] = useState<{id:string;task:string;status:string;final:string;created_at:string;steps:{tool:string;status:string}[]}[]>([]);
 
+  async function loadAgentHistory() {
+    try { setAgentHistory(await api("/api/agent/history?limit=20")); } catch { /* backend may still be starting */ }
+  }
   async function loadProjects() {
     const rows = await api<Workspace[]>("/api/workspaces");
     setProjects(rows);
@@ -105,6 +109,7 @@ function CodingWorkspace() {
         method: "POST", body: JSON.stringify({ workspace_id: selected, task: agentTask.trim() })
       });
       setAgentResult([result.final, ...(result.summary || []), `Steps completed: ${result.steps?.length || 0}`].join("\n"));
+      await loadAgentHistory();
       if (listing) await browse(selected, listing.path);
     } catch (e) { setAgentResult(e instanceof Error ? e.message : "Agent task failed."); }
     finally { setAgentBusy(false); }
@@ -119,7 +124,7 @@ function CodingWorkspace() {
     } catch (e) { setNotice(e instanceof Error ? e.message : "Save failed."); }
     finally { setBusy(false); }
   }
-  useEffect(() => { void loadProjects().catch(e => setNotice(e.message)); }, []);
+  useEffect(() => { void loadProjects().catch(e => setNotice(e.message)); void loadAgentHistory(); }, []);
   useEffect(() => { if (selected && !listing) void browse(selected); }, [selected]);
   const crumbs = listing?.path ? listing.path.split("/") : [];
   return <section className="coding-layout">
@@ -133,6 +138,8 @@ function CodingWorkspace() {
       <textarea value={agentTask} onChange={e=>setAgentTask(e.target.value)} placeholder="Example: Inspect this project, find the startup bug, fix it, and update the README." rows={3}/>
       <button onClick={()=>void runOneShot()} disabled={!selected||!agentTask.trim()||agentBusy}><Sparkles size={15}/>{agentBusy?"Working through the task…":"Run task once"}</button>
       {agentResult&&<pre className="oneshot-result">{agentResult}</pre>}
+      <div className="agent-history-head"><b>RECENT TASK HISTORY</b><button onClick={()=>void loadAgentHistory()}>Refresh history</button></div>
+      {agentHistory.length>0&&<div className="agent-history">{agentHistory.slice(0,8).map(run=><div className="agent-history-item" key={run.id}><div><b>{run.task}</b><small>{new Date(run.created_at+"Z").toLocaleString()} · {run.steps?.length||0} steps</small></div><span>{run.status}</span></div>)}</div>}
     </div>
     <div className="ide-shell">
       <aside className="file-panel">
