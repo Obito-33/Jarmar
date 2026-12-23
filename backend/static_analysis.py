@@ -8,6 +8,7 @@ from typing import Any
 
 from backend.workspaces import IGNORED_NAMES, MAX_FILE_BYTES, WorkspaceError, _root
 from backend.web_static_analysis import analyze_css, analyze_html
+from backend.script_static_analysis import analyze_javascript
 
 MAX_ANALYSIS_FILES = 500
 
@@ -63,7 +64,7 @@ def analyze_project(workspace_id: str) -> dict[str, Any]:
         except (OSError, RuntimeError, ValueError):
             continue
         suffix = file.suffix.lower()
-        if suffix not in {".py", ".json", ".html", ".htm", ".css"}:
+        if suffix not in {".py", ".json", ".html", ".htm", ".css", ".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".mts", ".cts"}:
             continue
         if visited >= MAX_ANALYSIS_FILES:
             break
@@ -97,6 +98,9 @@ def analyze_project(workspace_id: str) -> dict[str, Any]:
         elif suffix == ".css":
             diagnostics.extend(analyze_css(source, name))
             checked.append(name)
+        elif suffix in {".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".mts", ".cts"}:
+            diagnostics.extend(analyze_javascript(source, name))
+            checked.append(name)
     errors = sum(item["severity"] == "error" for item in diagnostics)
     warnings = sum(item["severity"] == "warning" for item in diagnostics)
     return {
@@ -109,6 +113,6 @@ def analyze_project(workspace_id: str) -> dict[str, Any]:
         "diagnostics_truncated": len(diagnostics) > 500,
         "warnings": warnings,
         "errors": errors,
-        "unsupported_languages": ["C", "C++", "C#", "Java", "JavaScript", "R", "SQL", "Rust", "PHP", "Visual Basic", "Go", "TypeScript", "Swift", "Kotlin", "Ruby", "Dart", "MATLAB", "Fortran", "Delphi/Object Pascal", "Shell", "Perl", "Lua", "Haskell"],
+        "unsupported_languages": ["C", "C++", "C#", "Java", "R", "SQL", "Rust", "PHP", "Visual Basic", "Go", "Swift", "Kotlin", "Ruby", "Dart", "MATLAB", "Fortran", "Delphi/Object Pascal", "Shell", "Perl", "Lua", "Haskell"],
         "execution_performed": False,
     }
