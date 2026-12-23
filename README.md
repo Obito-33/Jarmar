@@ -8,7 +8,7 @@ JARMAR is a localhost-first personal AI workspace combining authorized AI provid
 - Local workspace registration, file explorer, UTF-8 editor and save.
 - Path traversal and symlink-escape protection.
 - Multiple OpenAI-compatible model profiles with credentials kept in local environment variables.
-- One-shot agent runner with bounded inspect/search/read/write steps, persistent run history, user cancellation, a 180-second desktop default timeout (API-configurable from 10–600 seconds), and timestamped backups before replacements.
+- One-shot agent runner with bounded inspect/search/read/write steps, persistent run history, user cancellation, a 180-second desktop default timeout (API-configurable from 10–600 seconds), and collision-resistant, path-specific backups before replacements. Editor saves, agent writes and restores share the same atomic save path.
 - Public GitHub repository metadata, branch listing/selection, tree and README inspection (read-only).
 - Non-executing static checks for Python, JSON, HTML, CSS, JavaScript and TypeScript files in registered workspaces.
 - Editor change preview, per-file backup history and explicit restore; restoring a version first preserves the current file as another backup.
@@ -48,9 +48,9 @@ npm run dev
 Open http://127.0.0.1:5173. Configure a provider in the local .env file. In Coding Agent, register a project using its absolute folder path.
 
 ## Security
-- API binds to loopback only.
+- The launcher binds the API to loopback only. The API also rejects non-loopback clients, unexpected Host headers and cross-origin write requests. These are local-development protections, not a substitute for authentication if deployment architecture changes.
 - Only explicitly registered folders can be browsed or edited.
-- The one-shot agent can read/search/create/update text files inside a registered folder; replacements get a local backup. Runs have a bounded timeout and can be stopped from the desktop UI; stopping does not automatically roll back earlier completed writes.
+- The one-shot agent can read/search/create/update text files inside a registered folder; every replacement gets a collision-resistant backup keyed to its workspace-relative path. Editor saves and restores use the same backup and atomic-write implementation. Runs have a bounded timeout and can be stopped from the desktop UI; stopping does not automatically roll back earlier completed writes.
 - Static analysis checks Python syntax and selected patterns, JSON syntax, conservative HTML tag nesting, CSS structure, and JavaScript/TypeScript delimiters, strings and comments. It never executes project code.
 - No arbitrary shell execution, package installation, file deletion, mouse/keyboard automation or remote-control endpoint is enabled. The PC Control panel supports only an explicit browser-mediated local screen preview; it does not upload or record the stream.
 - Android pairing requires authenticated, encrypted, expiring sessions before network access.
