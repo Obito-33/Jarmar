@@ -11,7 +11,12 @@ JARMAR is designed as one local-first agent with one goal box and a bounded tool
 - CI for backend tests and desktop TypeScript/Vite builds.
 - PC Control first milestone: browser-mediated screen preview started by an explicit click, browser permission picker, visible preview and stop control; no upload, recording or input injection.
 
-## Programming language intelligence — first milestone implemented\n- Catalogue metadata for the 26 requested languages, including file extensions, categories, paradigms and common toolchains.\n- API endpoints to list languages, inspect one language, and infer languages from project file extensions.\n- Coding-agent system guidance to understand Tamil/Tanglish/English when supported by the chosen model, inspect manifests, prefer idiomatic code, and report unavailable toolchains or tests not run.\n- Automated tests for catalogue coverage, extension detection and ambiguous `.m` files.\n- Not yet implemented: actual compiler/SDK discovery, language-server integration, per-language static analyzers, documentation retrieval, and executable test runners.\n\n## Remaining build sequence
+## Programming language intelligence — first milestone implemented
+- Catalogue metadata for the 26 requested languages, including file extensions, categories, paradigms and common toolchains.
+- API endpoints to list languages, inspect one language, and infer languages from project file extensions.
+- Coding-agent system guidance to understand Tamil/Tanglish/English when supported by the chosen model, inspect manifests, prefer idiomatic code, and report unavailable toolchains or tests not run.
+- Automated tests for catalogue coverage, extension detection and ambiguous `.m` files.
+- Not yet implemented: actual compiler/SDK discovery, language-server integration, per-language static analyzers, documentation retrieval, and executable test runners.\n\n## Remaining build sequence
 
 ### 1. Reliable agent core
 - Explicit plan and result objects, task cancellation and timeouts, and persistent audit records — cancellation and bounded timeout are implemented; retry policy and live progress events remain.
