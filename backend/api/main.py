@@ -12,7 +12,7 @@ from backend.ai.router import AIProviderError, chat_completion, get_model_status
 from backend.agent import run_task, validate_project
 from backend.database import init_db, list_agent_runs, list_workspaces, save_agent_run, save_conversation
 from backend.github import GitHubInspectionError, inspect_public_repository
-from backend.workspaces import WorkspaceError, list_files, read_file, register, write_file
+from backend.workspaces import WorkspaceError, list_backups, list_files, read_file, register, restore_backup, write_file
 
 
 @asynccontextmanager
@@ -55,6 +55,10 @@ class AgentTaskRequest(BaseModel):
     workspace_id: str = Field(min_length=1, max_length=100)
     task: str = Field(min_length=1, max_length=12000)
     provider_id: str | None = Field(default=None, max_length=100)
+
+
+class BackupRestoreRequest(BaseModel):
+    backup_id: str = Field(min_length=1, max_length=300)
 
 
 class GitHubRequest(BaseModel):
@@ -116,6 +120,24 @@ async def github_analyze(request: GitHubRequest) -> dict[str, object]:
 def validate_workspace(workspace_id: str) -> dict[str, object]:
     try:
         return validate_project(workspace_id)
+    except WorkspaceError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+
+@app.get("/api/workspaces/{workspace_id}/backups")
+def workspace_backups(workspace_id: str, path: str = Query(min_length=1, max_length=2000)) -> list[dict[str, str]]:
+    try:
+        return list_backups(workspace_id, path)
+    except WorkspaceError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/api/workspaces/{workspace_id}/restore")
+def workspace_restore(workspace_id: str, path: str = Query(min_length=1, max_length=2000),
+                       request: BackupRestoreRequest = ...) -> dict[str, str]:
+    try:
+        return restore_backup(workspace_id, path, request.backup_id)
     except WorkspaceError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
