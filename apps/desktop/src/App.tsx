@@ -35,17 +35,37 @@ async function api<T>(path: string, init?: RequestInit): Promise<T> {
 
 function GitHubInspector() {
   const [repository,setRepository]=useState("Obito-33/Jarmar");
-  const [result,setResult]=useState<{full_name:string;description:string|null;default_branch:string;language:string|null;stars:number;file_count:number;top_level:string[];readme_excerpt:string;url:string}|null>(null);
-  const [busy,setBusy]=useState(false); const [error,setError]=useState("");
-  async function inspect(){setBusy(true);setError("");try{const data=await api<typeof result>("/api/github/analyze",{method:"POST",body:JSON.stringify({repository})});setResult(data);}catch(e){setError(e instanceof Error?e.message:"GitHub analysis failed.");}finally{setBusy(false);}}
-  return <section className="coding-layout"><div className="coding-heading"><div><div className="eyebrow">READ-ONLY REPOSITORY INSPECTION</div><h1>Understand your <em>repository.</em></h1><p>Inspect public GitHub repository metadata, structure and README without cloning it.</p></div><span className="secure-pill"><ShieldCheck size={14}/> Read-only</span></div>
-  <div className="project-register"><input value={repository} onChange={e=>setRepository(e.target.value)} placeholder="owner/repository or GitHub URL"/><button onClick={()=>void inspect()} disabled={busy||!repository.trim()}><Github size={15}/>{busy?"Inspecting...":"Analyze repository"}</button></div>
+  const [branches,setBranches]=useState<{name:string;commit_sha:string;protected:boolean}[]>([]);
+  const [defaultBranch,setDefaultBranch]=useState("");
+  const [selectedBranch,setSelectedBranch]=useState("");
+  const [result,setResult]=useState<{full_name:string;description:string|null;default_branch:string;selected_branch:string;language:string|null;stars:number;file_count:number;top_level:string[];readme_excerpt:string;url:string}|null>(null);
+  const [busy,setBusy]=useState(false); const [branchBusy,setBranchBusy]=useState(false); const [error,setError]=useState("");
+  async function loadBranches(){
+    setBranchBusy(true);setError("");setResult(null);
+    try{
+      const data=await api<{default_branch:string;branches:{name:string;commit_sha:string;protected:boolean}[]}>("/api/github/branches?repository="+encodeURIComponent(repository));
+      setBranches(data.branches);setDefaultBranch(data.default_branch);
+      setSelectedBranch(data.default_branch||data.branches[0]?.name||"");
+    }catch(e){setError(e instanceof Error?e.message:"Could not load branches.");}
+    finally{setBranchBusy(false);}
+  }
+  async function inspect(){
+    setBusy(true);setError("");
+    try{
+      const data=await api<typeof result>("/api/github/analyze",{method:"POST",body:JSON.stringify({repository,branch:selectedBranch||undefined})});
+      setResult(data);
+    }catch(e){setError(e instanceof Error?e.message:"GitHub analysis failed.");}
+    finally{setBusy(false);}
+  }
+  return <section className="coding-layout"><div className="coding-heading"><div><div className="eyebrow">READ-ONLY REPOSITORY INSPECTION</div><h1>Understand your <em>repository.</em></h1><p>Inspect public GitHub repository metadata, branches, structure and README without cloning it.</p></div><span className="secure-pill"><ShieldCheck size={14}/> Read-only</span></div>
+  <div className="project-register"><input value={repository} onChange={e=>{setRepository(e.target.value);setBranches([]);setResult(null);setSelectedBranch("");}} placeholder="owner/repository or GitHub URL"/><button onClick={()=>void loadBranches()} disabled={branchBusy||!repository.trim()}><Github size={15}/>{branchBusy?"Loading...":"Load branches"}</button></div>
+  {branches.length>0&&<div className="project-register"><select value={selectedBranch} onChange={e=>{setSelectedBranch(e.target.value);setResult(null);}} aria-label="Select GitHub branch">{branches.map(item=><option key={item.name} value={item.name}>{item.name}{item.name===defaultBranch?" · default":""}{item.protected?" · protected":""}</option>)}</select><button onClick={()=>void inspect()} disabled={busy||!selectedBranch}><Github size={15}/>{busy?"Analyzing...":"Analyze selected branch"}</button></div>}
   {error&&<div className="workspace-notice"><AlertCircle size={14}/>{error}</div>}
   {result&&<div className="repo-result"><div className="repo-title"><div><h2>{result.full_name}</h2><p>{result.description||"No description provided."}</p></div><a href={result.url} target="_blank" rel="noreferrer">Open on GitHub ↗</a></div>
-  <div className="repo-stats"><div><b>{result.language||"Unknown"}</b><small>Primary language</small></div><div><b>{result.default_branch}</b><small>Default branch</small></div><div><b>{result.file_count.toLocaleString()}</b><small>Tree entries</small></div><div><b>{result.stars.toLocaleString()}</b><small>Stars</small></div></div>
+  <div className="repo-stats"><div><b>{result.language||"Unknown"}</b><small>Primary language</small></div><div><b>{result.selected_branch}</b><small>Analyzed branch</small></div><div><b>{result.file_count.toLocaleString()}</b><small>Tree entries</small></div><div><b>{result.stars.toLocaleString()}</b><small>Stars</small></div></div>
   <h3>Top-level structure</h3><div className="repo-folders">{result.top_level.map(name=><span key={name}><Folder size={14}/>{name}</span>)}</div>
   <h3>README preview</h3><pre className="readme-preview">{result.readme_excerpt||"No README file found."}</pre></div>}
-  <p className="workspace-footnote"><ShieldCheck size={13}/> Public repositories only in this version. This feature reads repository metadata and file structure; it does not push commits or access private repositories.</p></section>;
+  <p className="workspace-footnote"><ShieldCheck size={13}/> Public repositories only in this version. Branch inspection is read-only; it does not push commits, modify files or access private repositories.</p></section>;
 }
 
 function CodingWorkspace({ selectedModel }: { selectedModel: string }) {
