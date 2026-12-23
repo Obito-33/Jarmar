@@ -93,19 +93,6 @@ def languages() -> dict[str, object]:
     return list_languages()
 
 
-@app.get("/api/languages/{language_id}")
-def language_detail(language_id: str) -> dict[str, object]:
-    result = get_language(language_id)
-    if result is None:
-        raise HTTPException(status_code=404, detail="Unknown language ID.")
-    return result
-
-
-@app.post("/api/languages/detect")
-def language_detect(request: LanguageDetectRequest) -> dict[str, object]:
-    return detect_languages(request.paths)
-
-
 @app.get("/api/languages/toolchains")
 def language_toolchains() -> dict[str, object]:
     """Check known compiler/tool names on the backend PATH without executing them."""
@@ -118,6 +105,19 @@ def language_toolchains_check(request: LanguageToolchainRequest) -> dict[str, ob
         return check_toolchains(request.language_ids or None)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.get("/api/languages/{language_id}")
+def language_detail(language_id: str) -> dict[str, object]:
+    result = get_language(language_id)
+    if result is None:
+        raise HTTPException(status_code=404, detail="Unknown language ID.")
+    return result
+
+
+@app.post("/api/languages/detect")
+def language_detect(request: LanguageDetectRequest) -> dict[str, object]:
+    return detect_languages(request.paths)
 
 
 @app.get("/api/models")
