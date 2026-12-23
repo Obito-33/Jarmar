@@ -13,7 +13,8 @@ from pydantic import BaseModel, Field
 from backend.ai.router import AIProviderError, chat_completion, get_model_status
 from backend.agent import run_task, validate_project
 from backend.database import init_db, list_agent_runs, list_workspaces, save_agent_run, save_conversation
-from backend.github import GitHubInspectionError, inspect_public_repository, list_public_branches\nfrom backend.languages import detect_languages, get_language, list_languages
+from backend.github import GitHubInspectionError, inspect_public_repository, list_public_branches
+from backend.languages import detect_languages, get_language, list_languages
 from backend.workspaces import WorkspaceError, list_backups, list_files, read_file, register, restore_backup, write_file
 
 
@@ -76,6 +77,28 @@ class GitHubRequest(BaseModel):
 @app.get("/api/health")
 def health() -> dict[str, str]:
     return {"status": "ok", "app": "JARMAR", "version": "0.3.0"}
+
+
+@app.get("/api/languages")
+def languages() -> dict[str, object]:
+    """List language metadata; local compiler availability is not implied."""
+    return list_languages()
+
+
+@app.get("/api/languages/{language_id}")
+def language_detail(language_id: str) -> dict[str, object]:
+    result = get_language(language_id)
+    if result is None:
+        raise HTTPException(status_code=404, detail="Unknown language ID.")
+    return result
+
+
+@app.post("/api/languages/detect")
+def language_detect(request: dict[str, list[str]]) -> dict[str, object]:
+    paths = request.get("paths", [])
+    if not isinstance(paths, list) or any(not isinstance(path, str) for path in paths):
+        raise HTTPException(status_code=422, detail="paths must be an array of file paths.")
+    return detect_languages(paths)
 
 
 @app.get("/api/models")
