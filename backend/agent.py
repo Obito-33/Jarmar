@@ -9,6 +9,7 @@ from typing import Any
 from backend.ai.router import AIProviderError, agent_completion
 from backend.github import GitHubInspectionError, inspect_public_repository
 from backend.languages import list_languages
+from backend.static_analysis import analyze_project
 from backend.workspaces import (
     IGNORED_NAMES, MAX_FILE_BYTES, WorkspaceError, _root,
     list_files, read_file, write_file,
@@ -94,47 +95,10 @@ def parse_json(raw: str) -> dict[str, Any]:
 
 
 
+
 def validate_project(workspace_id: str) -> dict[str, Any]:
-    """Perform non-executing Python and JSON syntax checks in the registered workspace."""
-    _, root = _root(workspace_id)
-    checked: list[str] = []
-    errors: list[dict[str, str]] = []
-    for file in root.rglob("*"):
-        if len(checked) + len(errors) >= 500:
-            break
-        relative = file.relative_to(root)
-        if not file.is_file() or any(part.startswith(".") or part in IGNORED_NAMES for part in relative.parts):
-            continue
-        try:
-            file.resolve(strict=True).relative_to(root)
-        except (OSError, ValueError):
-            continue
-        try:
-            if file.stat().st_size > MAX_FILE_BYTES:
-                continue
-        except OSError:
-            continue
-        suffix = file.suffix.lower()
-        if suffix == ".py":
-            try:
-                source = file.read_text(encoding="utf-8")
-                compile(source, str(relative), "exec", dont_inherit=True)
-                checked.append(relative.as_posix())
-            except (OSError, UnicodeDecodeError, SyntaxError) as exc:
-                errors.append({"path": relative.as_posix(), "error": str(exc)[:500]})
-        elif suffix == ".json":
-            try:
-                json.loads(file.read_text(encoding="utf-8"))
-                checked.append(relative.as_posix())
-            except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
-                errors.append({"path": relative.as_posix(), "error": str(exc)[:500]})
-    return {
-        "status": "passed" if not errors else "failed",
-        "files_checked": len(checked) + len(errors),
-        "checked": checked[:100],
-        "errors": errors[:100],
-        "execution_performed": False,
-    }
+    """Run the same bounded, non-executing analyzers exposed by the workspace API."""
+    return analyze_project(workspace_id)
 
 
 async def run_task(
