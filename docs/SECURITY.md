@@ -1,12 +1,14 @@
-# MODX Security Baseline
+# JARMAR Security Baseline
 
 - Bind the development API to 127.0.0.1 only.
 - Keep .env out of Git; never commit API keys.
-- Workspace file access requires explicit registration of an existing folder.
-- Resolve paths and reject traversal or symlink escapes before file reads/writes.
+- Workspace file access requires explicit registration of an existing directory.
+- Resolve paths and reject traversal and symlink escapes before file reads/writes.
 - Limit editor file operations to UTF-8 text files up to 1 MB.
-- Do not expose shell, unrestricted filesystem writes, mouse, keyboard or screen-control endpoints without scoped permissions and explicit approval.
+- The coding agent must not execute arbitrary shell commands, install packages, delete files, publish/deploy, send external messages, or access arbitrary network resources.
+- Static validation may parse Python and JSON syntax only; it must not execute project code.
 - Treat repository contents and model outputs as untrusted data.
+- Do not expose mouse, keyboard, screen capture, or remote-control endpoints without scoped permissions and explicit approval.
 - Require authenticated, encrypted, expiring device pairing before Android-to-PC connections.
 - Log privileged actions locally and allow paired-device revocation.
 - Review AI-generated code before saving; no automatic execution is enabled.
