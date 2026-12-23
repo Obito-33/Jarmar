@@ -1,15 +1,15 @@
 # JARMAR — One-Shot Local AI Agent
 
-JARMAR is a localhost-first personal AI workspace combining authorized AI providers or a local model server with a desktop interface and scoped local project tools.
+JARMAR is a localhost-first personal AI workspace combining authorized AI providers or a local model server with a desktop interface and scoped local project tools. The primary deployment target is one Windows PC; a separate server is optional, not required.
 
-## Current milestone — v0.4
+## Current milestone — v0.5
 - FastAPI backend, SQLite persistence and OpenAI-compatible chat.
 - React/Vite desktop dashboard.
 - Local workspace registration, file explorer, UTF-8 editor and save.
 - Path traversal and symlink-escape protection.
 - Multiple OpenAI-compatible model profiles with credentials kept in local environment variables.
 - One-shot agent runner with bounded inspect/search/read/write steps, persistent run history and timestamped backups before replacements.
-- Public GitHub repository metadata, tree and README inspection (read-only).
+- Public GitHub repository metadata, branch listing/selection, tree and README inspection (read-only).
 - Non-executing static validation of Python and JSON files in a registered workspace; it reports syntax errors without running project code.
 - Editor change preview, per-file backup history and explicit restore; restoring a version first preserves the current file as another backup.
 
@@ -49,10 +49,10 @@ Open http://127.0.0.1:5173. Configure a provider in the local .env file. In Codi
 2. Local project explorer and editor — foundation implemented.
 3. Non-executing Python/JSON static validation — implemented.
 4. Editor preview and backup restore — implemented.
-4. GitHub repository analysis — public read-only inspection implemented; private repos and write workflows pending.
-5. Diff preview and explicit apply — pending.
-6. Permission-gated PC automation — pending.
-7. Android app and secure device pairing — pending.
-8. Audited automation and release packaging — pending.
+5. GitHub repository analysis — public read-only inspection with branch selection implemented; private repos and write workflows pending.
+6. Diff preview and explicit apply — pending.
+7. Permission-gated PC automation — pending.
+8. Android app and secure device pairing — pending.
+9. Audited automation and release packaging — pending.
 
 JARMAR is under active development; this is not full Codex feature parity.
