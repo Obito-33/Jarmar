@@ -105,10 +105,10 @@ function CodingWorkspace({ selectedModel }: { selectedModel: string }) {
     if (!selected || !agentTask.trim() || agentBusy) return;
     setAgentBusy(true); setAgentResult(""); setNotice("");
     try {
-      const result = await api<{status:string;final:string;summary?:string[];steps?:{step:string;tool:string;status:string}[]}>("/api/agent/run", {
+      const result = await api<{status:string;final:string;plan?:string[];summary?:string[];steps?:{step:string;tool:string;status:string}[]}>("/api/agent/run", {
         method: "POST", body: JSON.stringify({ workspace_id: selected, task: agentTask.trim(), provider_id: selectedModel || undefined })
       });
-      setAgentResult([result.final, ...(result.summary || []), `Steps completed: ${result.steps?.length || 0}`].join("\n"));
+      setAgentResult([result.final, ...(result.plan?.length ? ["Plan:", ...result.plan.map((item,i)=>`${i+1}. ${item}`)] : []), ...(result.summary || []), `Steps completed: ${result.steps?.length || 0}`].join("\n"));
       await loadAgentHistory();
       if (listing) await browse(selected, listing.path);
     } catch (e) { setAgentResult(e instanceof Error ? e.message : "Agent task failed."); }
