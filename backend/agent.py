@@ -97,8 +97,15 @@ def parse_json(raw: str) -> dict[str, Any]:
 
 
 def validate_project(workspace_id: str) -> dict[str, Any]:
-    """Run the same bounded, non-executing analyzers exposed by the workspace API."""
-    return analyze_project(workspace_id)
+    """Run the shared non-executing analyzers and retain the editor's error-list contract."""
+    result = analyze_project(workspace_id)
+    diagnostics = result.get("diagnostics", [])
+    result["error_count"] = result.get("errors", 0)
+    result["errors"] = [
+        {"path": item.get("path", ""), "error": item.get("message", "Static analysis error")}
+        for item in diagnostics if item.get("severity") == "error"
+    ]
+    return result
 
 
 async def run_task(
