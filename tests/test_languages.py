@@ -4,6 +4,7 @@ from backend.languages import check_toolchains, detect_languages, get_language, 
 def test_catalogue_contains_requested_language_families():
     catalogue = list_languages()
     assert catalogue["count"] == 26
+    assert all(set(item["learning_path"]) == {"beginner", "intermediate", "advanced", "expert"} for item in catalogue["languages"])
     names = {item["name"] for item in catalogue["languages"]}
     assert {"Python", "C", "Java", "C++", "C#", "JavaScript", "R", "SQL",
             "Rust", "PHP", "Visual Basic", "Go", "TypeScript", "Swift",
@@ -26,6 +27,7 @@ def test_matlab_extension_ambiguity_is_preserved():
     result = detect_languages(["analysis/model.m", "src/unit.pas"])
     assert {item["id"] for item in result["detected"]} == {"matlab", "delphi-pascal"}
     assert get_language("rust")["name"] == "Rust"
+    assert "ownership" in " ".join(get_language("rust")["learning_path"]["intermediate"]).lower()
     assert get_language("not-a-language") is None
 
 
