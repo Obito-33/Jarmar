@@ -18,22 +18,27 @@ def _python_diagnostics(source: str, relative: str) -> tuple[bool, list[dict[str
     except SyntaxError as exc:
         return False, [{"path": relative, "line": exc.lineno or 1, "column": exc.offset or 1,
                         "severity": "error", "code": "PY-SYNTAX",
-                        "message": (exc.msg or "Invalid Python syntax")[:300]}]
+                        "message": (exc.msg or "Invalid Python syntax")[:300],
+                        "fix_suggestion": "Review the indicated syntax location; no automatic edit is proposed."}]
     for node in ast.walk(tree):
         if isinstance(node, ast.ExceptHandler) and node.type is None:
             diagnostics.append({"path": relative, "line": node.lineno, "column": node.col_offset + 1,
                                 "severity": "warning", "code": "PY-BARE-EXCEPT",
-                                "message": "Bare except catches every exception; catch a specific exception when possible."})
+                                "message": "Bare except catches every exception; catch a specific exception when possible.",
+                                "fix_suggestion": "Consider catching Exception or a narrower exception type.",
+                                "preview": {"before": "except:", "after": "except Exception:"}})
         if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in {"eval", "exec"}:
             diagnostics.append({"path": relative, "line": node.lineno, "column": node.col_offset + 1,
                                 "severity": "warning", "code": "PY-DYNAMIC-CODE",
-                                "message": f"Use of {node.func.id}() dynamically evaluates code; review the input and consider a safer alternative."})
+                                "message": f"Use of {node.func.id}() dynamically evaluates code; review the input and consider a safer alternative.",
+                                "fix_suggestion": "Avoid evaluating input as code. Use a parser, explicit dispatch table, or suitable data format."})
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
             for default in node.args.defaults:
                 if isinstance(default, (ast.List, ast.Dict, ast.Set)):
                     diagnostics.append({"path": relative, "line": default.lineno, "column": default.col_offset + 1,
                                         "severity": "warning", "code": "PY-MUTABLE-DEFAULT",
-                                        "message": f"Function '{node.name}' uses a mutable default argument."})
+                                        "message": f"Function '{node.name}' uses a mutable default argument.",
+                                        "fix_suggestion": "Use None as the default and create a fresh collection inside the function when needed."})
     return True, diagnostics
 
 
@@ -67,7 +72,8 @@ def analyze_project(workspace_id: str) -> dict[str, Any]:
         except (OSError, UnicodeDecodeError):
             diagnostics.append({"path": relative.as_posix(), "line": 1, "column": 1,
                                 "severity": "error", "code": "FILE-READ",
-                                "message": "File could not be read as UTF-8 text."})
+                                "message": "File could not be read as UTF-8 text.",
+                                "fix_suggestion": "Save the file as UTF-8 text before analysis."})
             continue
         name = relative.as_posix()
         if suffix == ".py":
@@ -82,7 +88,8 @@ def analyze_project(workspace_id: str) -> dict[str, Any]:
             except json.JSONDecodeError as exc:
                 diagnostics.append({"path": name, "line": exc.lineno, "column": exc.colno,
                                     "severity": "error", "code": "JSON-SYNTAX",
-                                    "message": exc.msg[:300]})
+                                    "message": exc.msg[:300],
+                                    "fix_suggestion": "Correct the JSON syntax at the reported line and column; no automatic edit is proposed."})
     errors = sum(item["severity"] == "error" for item in diagnostics)
     warnings = sum(item["severity"] == "warning" for item in diagnostics)
     return {
@@ -90,6 +97,8 @@ def analyze_project(workspace_id: str) -> dict[str, Any]:
         "files_checked": len(checked) + errors,
         "checked": checked[:200],
         "diagnostics": diagnostics[:500],
+        "fix_preview_count": sum("preview" in item for item in diagnostics),
+        "automatic_fixes_applied": 0,
         "diagnostics_truncated": len(diagnostics) > 500,
         "warnings": warnings,
         "errors": errors,
