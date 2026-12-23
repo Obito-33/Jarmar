@@ -48,7 +48,7 @@ function GitHubInspector() {
   <p className="workspace-footnote"><ShieldCheck size={13}/> Public repositories only in this version. This feature reads repository metadata and file structure; it does not push commits or access private repositories.</p></section>;
 }
 
-function CodingWorkspace() {
+function CodingWorkspace({ selectedModel }: { selectedModel: string }) {
   const [projects, setProjects] = useState<Workspace[]>([]);
   const [selected, setSelected] = useState("");
   const [folderPath, setFolderPath] = useState("");
@@ -215,7 +215,7 @@ export default function App() {
     <main className="main">
       <header className="topbar"><div className="crumb">JARMAR <span>/</span> {active}</div><div className="top-actions"><div className={"connection "+(health?"online":"offline")}><span/>{connectionLabel}</div><button className="icon-btn" onClick={()=>setShowSettings(v=>!v)} title="Settings"><Settings2 size={18}/></button></div></header>
       {showSettings&&<section className="settings-panel"><b>Connection settings</b><p>Backend URL: <code>{API}</code></p><p>Selected model: {modelLabel}</p><label className="model-select-label">AI model<select value={selectedModel} onChange={e=>setSelectedModel(e.target.value)}>{(model?.providers||[]).map(p=><option key={p.id} value={p.id}>{p.name} · {p.model}</option>)}</select></label><p className="muted">Configure credentials in your local .env file. MODX never displays your API key.</p></section>}
-      {(active==="Coding Agent"||active==="Workspace")?<CodingWorkspace/>:active==="GitHub Agent"?<GitHubInspector/>:active==="AI Chat"?(
+      {(active==="Coding Agent"||active==="Workspace")?<CodingWorkspace selectedModel={selectedModel}/>:active==="GitHub Agent"?<GitHubInspector/>:active==="AI Chat"?(
         <section className="chat-layout">
           <div className="chat-heading"><div><div className="eyebrow"><span className="pulse"/> YOUR AI WORKSPACE</div><h1>What are we building <em>today?</em></h1><p>One workspace for ideas, code, projects and automation.</p></div><div className="model-chip"><Bot size={15}/><span>{modelLabel}</span></div></div>
           <div className="messages">{messages.map((m,i)=><div className={"message "+m.role} key={i}><div className="message-avatar">{m.role==="assistant"?<Sparkles size={16}/>:"Y"}</div><div className="message-body"><div className="message-name">{m.role==="assistant"?"JARMAR Assistant":"You"}</div><p>{m.content}</p></div></div>)}{busy&&<div className="message assistant"><div className="message-avatar"><Sparkles size={16}/></div><div className="message-body"><div className="message-name">JARMAR Assistant</div><p className="typing">Thinking<span>.</span><span>.</span><span>.</span></p></div></div>}{error&&<div className="error-note"><Activity size={15}/>{error}</div>}</div>
