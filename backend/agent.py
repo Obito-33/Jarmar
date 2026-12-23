@@ -211,7 +211,7 @@ async def run_task(
         messages.extend([
             {"role": "assistant", "content": json.dumps(decision, ensure_ascii=False)},
             {"role": "user", "content": "Tool result: " + json.dumps(result, ensure_ascii=False)[:12000]
-             + "\\nContinue the original goal or return final JSON."},
+             + "\nContinue the original goal or return final JSON."},
         ])
     return {
         "status": "step_limit",
