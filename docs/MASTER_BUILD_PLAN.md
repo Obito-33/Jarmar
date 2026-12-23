@@ -16,7 +16,8 @@ JARMAR is designed as one local-first agent with one goal box and a bounded tool
 - API endpoints to list languages, inspect one language, and infer languages from project file extensions.
 - Coding-agent system guidance to understand Tamil/Tanglish/English when supported by the chosen model, inspect manifests, prefer idiomatic code, and report unavailable toolchains or tests not run.
 - Automated tests for catalogue coverage, extension detection and ambiguous `.m` files.
-- Not yet implemented: actual compiler/SDK discovery, language-server integration, per-language static analyzers, documentation retrieval, and executable test runners.
+- Implemented next: safe PATH-only toolchain discovery and manifest-aware project language hints.
+- Still pending: compiler version interrogation, language-server integration, per-language static analyzers, documentation retrieval, and approval-gated executable test runners.
 
 ## Remaining build sequence
 
