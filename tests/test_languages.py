@@ -42,3 +42,20 @@ def test_toolchain_check_is_lookup_only_and_rejects_unknown_ids():
         assert "Unknown language IDs" in str(exc)
     else:
         raise AssertionError("unknown language ID should be rejected")
+
+
+def test_analyzer_registry_covers_all_languages_and_is_lookup_only(monkeypatch):
+    from backend.analyzers import ANALYZERS, discover_analyzers
+    monkeypatch.setattr("backend.analyzers.shutil.which", lambda name: "/tools/" + name if name == "ruff" else None)
+    result = discover_analyzers()
+    assert len(ANALYZERS) == 26
+    assert result["language_count"] == 26
+    python = next(item for item in result["languages"] if item["id"] == "python")
+    assert python["available"] == ["ruff"]
+    assert result["check_type"].startswith("PATH lookup only")
+    try:
+        discover_analyzers(["not-a-language"])
+    except ValueError as exc:
+        assert "Unknown language IDs" in str(exc)
+    else:
+        raise AssertionError("unknown language ID should be rejected")
