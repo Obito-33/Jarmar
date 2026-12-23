@@ -17,7 +17,9 @@ JARMAR is a localhost-first personal AI workspace combining authorized AI provid
 - A 26-language catalogue covers Python, C, Java, C++, C#, JavaScript, R, SQL, Rust, PHP, Visual Basic, Go, TypeScript, Swift, Kotlin, Ruby, Dart, MATLAB, Fortran, Delphi/Object Pascal, HTML, CSS, Shell/Bash, Perl, Lua and Haskell.
 - API: `GET /api/languages`, `GET /api/languages/{language_id}`, and `POST /api/languages/detect` with `{\"paths\":[...]}`. Detection is an extension-based hint and should be confirmed against project manifests and source.
 - The coding agent receives language-aware instructions: understand supported Tamil/Tanglish/English input through the selected model, choose idiomatic project-native approaches, and disclose missing toolchains or tests not run.
-- This catalogue does not mean every compiler/SDK is installed or that perfect proficiency is guaranteed. Actual language depth depends on the selected AI model, current documentation, and available local toolchains.\n\n## Requirements
+- This catalogue does not mean every compiler/SDK is installed or that perfect proficiency is guaranteed. Actual language depth depends on the selected AI model, current documentation, and available local toolchains.
+
+## Requirements
 - Python 3.11+
 - Node.js 20+
 - An authorized OpenAI-compatible endpoint or local model server.
