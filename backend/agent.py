@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 from backend.ai.router import AIProviderError, agent_completion
+from backend.github import GitHubInspectionError, inspect_public_repository
 from backend.workspaces import IGNORED_NAMES, MAX_FILE_BYTES, WorkspaceError, _root, list_files, read_file, write_file
 
 MAX_STEPS = 12
@@ -13,7 +14,7 @@ SYSTEM = """You are JARMAR, an autonomous coding agent. Complete the user's goal
 Return exactly one JSON tool call per turn:
 {"tool":"list_files","args":{"path":""}}
 {"tool":"read_file","args":{"path":"relative/file"}}
-{"tool":"search_files","args":{"query":"text"}}
+{"tool":"search_files","args":{"query":"text"}}\n{"tool":"inspect_github","args":{"repository":"owner/repository"}}
 {"tool":"write_file","args":{"path":"relative/file","content":"complete UTF-8 content"}}
 When finished return {"final":"result","summary":["completed item"]}.
 Do not ask routine questions. Use sensible defaults. Work only inside the registered workspace.
@@ -80,7 +81,7 @@ async def run_task(workspace_id: str, task: str, provider_id: str | None = None)
             elif tool == "read_file":
                 path = safe_path(args.get("path","")); result = read_file(workspace_id,path)
                 result["content"] = result["content"][:MAX_FILE_BYTES]
-            elif tool == "search_files": result = search_files(workspace_id,str(args.get("query","")))
+            elif tool == "search_files": result = search_files(workspace_id,str(args.get("query","")))\n            elif tool == "inspect_github": result = await inspect_public_repository(str(args.get("repository","")))
             elif tool == "write_file":
                 path = safe_path(args.get("path","")); content = args.get("content")
                 if not isinstance(content,str) or len(content.encode("utf-8")) > MAX_FILE_BYTES:
@@ -93,8 +94,8 @@ async def run_task(workspace_id: str, task: str, provider_id: str | None = None)
                     shutil.copy2(target, backup_dir / f"{stamp}-{target.name}.bak")
                 result = write_file(workspace_id,path,content)
                 result["backup_created"] = str(existed).lower()
-            else: raise WorkspaceError("Unknown tool. Available: list_files, read_file, search_files, write_file.")
-        except (WorkspaceError, OSError, ValueError) as exc: result = {"error":str(exc)}
+            else: raise WorkspaceError("Unknown tool. Available: list_files, read_file, search_files, write_file, inspect_github.")
+        except (WorkspaceError, GitHubInspectionError, OSError, ValueError) as exc: result = {"error":str(exc)}
         log.append({"step":str(step),"tool":str(tool),"status":"blocked" if "error" in result else "ok"})
         messages.extend([{"role":"assistant","content":json.dumps(decision,ensure_ascii=False)},
                          {"role":"user","content":"Tool result: "+json.dumps(result,ensure_ascii=False)[:12000]+"\\nContinue the original goal or return final JSON."}])
