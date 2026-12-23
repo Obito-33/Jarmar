@@ -12,3 +12,10 @@
 - Require authenticated, encrypted, expiring device pairing before Android-to-PC connections.
 - Log privileged actions locally and allow paired-device revocation.
 - Review AI-generated code before saving; no automatic execution is enabled.
+
+
+## Agent run controls
+- Agent runs have a bounded timeout (desktop default: 180 seconds; API accepts 10–600 seconds).
+- The desktop Stop control cancels the active agent coroutine.
+- Cancellation does not undo file writes already completed. Existing-file replacements are backed up before writing.
+- Timed-out and cancelled runs are recorded in local history.
