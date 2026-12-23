@@ -17,7 +17,9 @@ def test_register_browse_read_and_save_workspace(tmp_path, monkeypatch):
         saved = client.put(f"/api/workspaces/{wid}/file", params={"path":"hello.py"},
                            json={"content":"print('MODX')"})
         assert saved.status_code == 200
+        assert saved.json()["backup_created"] == "true"
     assert (project / "hello.py").read_text(encoding="utf-8") == "print('MODX')"
+    assert len(list((project / ".jarmar-backups").glob("*.bak"))) == 1
 
 def test_workspace_rejects_path_traversal(tmp_path, monkeypatch):
     monkeypatch.setenv("MODX_DATABASE_PATH", str(tmp_path / "modx.sqlite3"))
