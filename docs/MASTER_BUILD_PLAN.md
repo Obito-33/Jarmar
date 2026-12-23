@@ -19,8 +19,9 @@ JARMAR is designed as one local-first agent with one goal box and a bounded tool
 - Model capability profiles and provider health checks.
 
 ### 2. GitHub workspace
+- Public repository metadata, branch listing/selection, selected-branch tree and README inspection — implemented read-only.
 - Authenticated private repository support through a locally stored GitHub App/device authorization flow.
-- Branch-aware analysis, patch generation, diff review, commit creation, and pull-request creation.
+- Patch generation, diff review, commit creation, and pull-request creation.
 - Never push or merge without clear user approval.
 
 ### 3. PC companion
