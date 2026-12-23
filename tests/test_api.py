@@ -103,3 +103,16 @@ def test_toolchain_probe_uses_no_shell(monkeypatch):
     assert result["languages"][0]["status"] == "ok"
     assert calls[0][1]["shell"] is False
     assert calls[0][0][0] == [toolchain_probe.sys.executable, "--version"]
+
+
+def test_language_analyzer_discovery_endpoints():
+    with TestClient(app) as client:
+        all_tools = client.get("/api/languages/analyzers")
+        selected = client.post("/api/languages/analyzers/check", json={"language_ids": ["python", "rust"]})
+        invalid = client.post("/api/languages/analyzers/check", json={"language_ids": ["made-up"]})
+    assert all_tools.status_code == 200
+    assert all_tools.json()["language_count"] == 26
+    assert all_tools.json()["check_type"].startswith("PATH lookup only")
+    assert selected.status_code == 200
+    assert [item["id"] for item in selected.json()["languages"]] == ["python", "rust"]
+    assert invalid.status_code == 422
