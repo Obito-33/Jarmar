@@ -3,9 +3,9 @@ requires = ["setuptools>=68", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "modx-local-agent"
-version = "0.1.0"
-description = "A localhost-first personal AI agent foundation"
+name = "jarmar-local-agent"
+version = "0.3.0"
+description = "JARMAR one-shot localhost-first personal AI agent"
 requires-python = ">=3.11"
 dependencies = [
   "fastapi>=0.115,<1.0",
