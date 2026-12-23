@@ -87,7 +87,7 @@ def analyze_css(source: str, path: str) -> list[dict[str, Any]]:
             i += 2
             column += 2
             continue
-        elif ch in ("\\", "'"):
+        elif ch in ("\\", "'", '"' ):
             quote = ch
             quote_at = (line, column)
         elif ch in "([{":
