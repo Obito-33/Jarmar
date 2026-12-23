@@ -7,6 +7,9 @@ from __future__ import annotations
 import os
 
 import httpx
+from dotenv import load_dotenv
+
+load_dotenv()
 
 
 class AIProviderError(RuntimeError):
