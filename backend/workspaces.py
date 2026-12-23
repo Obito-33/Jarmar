@@ -127,7 +127,7 @@ def list_backups(workspace_id: str, relative_path: str) -> list[dict[str, str]]:
             item.resolve(strict=True).relative_to(backup_dir.resolve(strict=True))
         except (OSError, ValueError):
             continue
-        results.append({"id": item.name, "created_at": item.name[:16]})
+        results.append({"id": item.name, "created_at": item.name[:21]})
     return sorted(results, key=lambda item: item["id"], reverse=True)[:30]
 
 
