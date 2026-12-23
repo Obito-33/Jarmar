@@ -1,4 +1,4 @@
-name: MODX CI
+name: JARMAR CI
 on:
   push:
     branches: [main]
