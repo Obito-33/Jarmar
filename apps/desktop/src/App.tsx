@@ -5,7 +5,7 @@ import {
   Workflow, Save, Folder, FileCode2, RefreshCw, ChevronRight, AlertCircle,
 } from "lucide-react";
 
-const API = import.meta.env.VITE_MODX_API_URL || "http://127.0.0.1:8765";
+const API = import.meta.env.VITE_JARMAR_API_URL || "http://127.0.0.1:8765";
 type Health = { status: string; app: string; version: string };
 type ModelStatus = { configured?: boolean; default_model_id?: string; providers?: {id:string;name:string;model:string;base_url:string}[]; note?: string };
 type Message = { role: "user" | "assistant"; content: string };
@@ -29,7 +29,7 @@ async function api<T>(path: string, init?: RequestInit): Promise<T> {
     headers: { "Content-Type": "application/json", ...(init?.headers || {}) },
   });
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(data.detail || "MODX API request failed.");
+  if (!response.ok) throw new Error(data.detail || "JARMAR API request failed.");
   return data as T;
 }
 
@@ -214,7 +214,7 @@ export default function App() {
     </aside>
     <main className="main">
       <header className="topbar"><div className="crumb">JARMAR <span>/</span> {active}</div><div className="top-actions"><div className={"connection "+(health?"online":"offline")}><span/>{connectionLabel}</div><button className="icon-btn" onClick={()=>setShowSettings(v=>!v)} title="Settings"><Settings2 size={18}/></button></div></header>
-      {showSettings&&<section className="settings-panel"><b>Connection settings</b><p>Backend URL: <code>{API}</code></p><p>Selected model: {modelLabel}</p><label className="model-select-label">AI model<select value={selectedModel} onChange={e=>setSelectedModel(e.target.value)}>{(model?.providers||[]).map(p=><option key={p.id} value={p.id}>{p.name} · {p.model}</option>)}</select></label><p className="muted">Configure credentials in your local .env file. MODX never displays your API key.</p></section>}
+      {showSettings&&<section className="settings-panel"><b>Connection settings</b><p>Backend URL: <code>{API}</code></p><p>Selected model: {modelLabel}</p><label className="model-select-label">AI model<select value={selectedModel} onChange={e=>setSelectedModel(e.target.value)}>{(model?.providers||[]).map(p=><option key={p.id} value={p.id}>{p.name} · {p.model}</option>)}</select></label><p className="muted">Configure credentials in your local .env file. JARMAR never displays your API key.</p></section>}
       {(active==="Coding Agent"||active==="Workspace")?<CodingWorkspace selectedModel={selectedModel}/>:active==="GitHub Agent"?<GitHubInspector/>:active==="AI Chat"?(
         <section className="chat-layout">
           <div className="chat-heading"><div><div className="eyebrow"><span className="pulse"/> YOUR AI WORKSPACE</div><h1>What are we building <em>today?</em></h1><p>One workspace for ideas, code, projects and automation.</p></div><div className="model-chip"><Bot size={15}/><span>{modelLabel}</span></div></div>
@@ -222,7 +222,7 @@ export default function App() {
           <div className="composer-wrap"><div className="composer"><textarea value={draft} onChange={e=>setDraft(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();void sendMessage();}}} placeholder="Give JARMAR a goal or ask a question..." rows={2}/><div className="composer-footer"><span>Enter to send · Shift + Enter for new line</span><button className="send-btn" onClick={()=>void sendMessage()} disabled={busy||!draft.trim()}><Send size={15}/> Send</button></div></div><div className="privacy-note"><ShieldCheck size={12}/> Provider requests go only to the endpoint you configure.</div></div>
         </section>
       ):(
-        <section className="module-page"><div className="module-icon"><Sparkles size={24}/></div><div className="eyebrow">MODX DEVELOPMENT ROADMAP</div><h1>{active}</h1><p>{moduleInfo[active]?.desc||"This MODX module is being prepared."}</p><div className="module-grid">{(moduleInfo[active]?.items||["Connected to the MODX AI core","Permission controls","Activity and progress logs"]).map((item,i)=><div key={i}><ShieldCheck/><b>{item}</b><small>{i===0?"Planned capability":"Designed with explicit user control"}</small></div>)}</div></section>
+        <section className="module-page"><div className="module-icon"><Sparkles size={24}/></div><div className="eyebrow">JARMAR DEVELOPMENT ROADMAP</div><h1>{active}</h1><p>{moduleInfo[active]?.desc||"This JARMAR module is being prepared."}</p><div className="module-grid">{(moduleInfo[active]?.items||["Connected to the JARMAR AI core","Permission controls","Activity and progress logs"]).map((item,i)=><div key={i}><ShieldCheck/><b>{item}</b><small>{i===0?"Planned capability":"Designed with explicit user control"}</small></div>)}</div></section>
       )}
     </main>
   </div>;
