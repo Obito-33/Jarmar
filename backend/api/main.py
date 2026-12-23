@@ -7,7 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from backend.ai.router import AIProviderError, chat_completion, get_model_status
 from backend.database import init_db, save_conversation, list_workspaces
-from backend.workspaces import WorkspaceError, list_files, read_file, register, write_file
+from backend.workspaces import WorkspaceError, list_files, read_file, register, write_file\nfrom backend.github import GitHubInspectionError, inspect_public_repository
 
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
@@ -40,7 +40,7 @@ async def chat(request: ChatRequest) -> dict[str,str]:
     except AIProviderError as exc: raise HTTPException(status_code=503, detail=str(exc)) from exc
     conversation_id = request.conversation_id or save_conversation(request.message,result["reply"])
     return {"conversation_id":conversation_id,"reply":result["reply"],"model":result["model"]}
-@app.get("/api/workspaces")
+@app.post("/api/github/analyze")\nasync def github_analyze(request: GitHubRequest) -> dict[str, object]:\n    try: return await inspect_public_repository(request.repository)\n    except GitHubInspectionError as exc: raise HTTPException(status_code=400, detail=str(exc)) from exc\n\n@app.get("/api/workspaces")
 def workspaces() -> list[dict[str,str]]:
     return list_workspaces()
 @app.post("/api/workspaces", status_code=201)
