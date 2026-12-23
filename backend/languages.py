@@ -65,19 +65,55 @@ _MANIFEST_SUFFIX_HINTS: dict[str, tuple[str, ...]] = {
     ".rproj": ("r",), ".sln": ("csharp", "visual-basic"),
 }
 
+LEARNING_PATHS: dict[str, dict[str, list[str]]] = {
+    "python": {"beginner":["Syntax, variables, built-in types, conditions, loops, functions","Lists, dictionaries, sets, files and exceptions"],"intermediate":["Modules, packages, virtual environments, classes and typing","HTTP APIs, databases, pytest and debugging"],"advanced":["Asyncio, concurrency, profiling, packaging and application architecture"],"expert":["Python data model, interpreter behavior, performance trade-offs and production system design"]},
+    "c": {"beginner":["Compilation model, types, operators, control flow and functions","Arrays, strings, structs and header files"],"intermediate":["Pointers, memory allocation, file I/O, preprocessing and modular builds"],"advanced":["Undefined behavior, memory layout, concurrency, profiling and secure C"],"expert":["ABI, compiler optimization, systems interfaces and portable library design"]},
+    "java": {"beginner":["Syntax, primitive/reference types, control flow and methods","Classes, interfaces, arrays and exceptions"],"intermediate":["Collections, generics, streams, Maven/Gradle and unit tests"],"advanced":["JVM memory, concurrency, networking, profiling and application architecture"],"expert":["JVM internals, garbage collection, performance engineering and distributed systems"]},
+    "cpp": {"beginner":["Syntax, types, control flow, functions and classes","References, pointers, arrays and standard library basics"],"intermediate":["RAII, templates, STL, smart pointers and CMake"],"advanced":["Move semantics, concurrency, metaprogramming, profiling and safe API design"],"expert":["Object model, ABI, compiler optimization and large-scale systems architecture"]},
+    "csharp": {"beginner":["Syntax, types, control flow, methods and classes","Interfaces, collections and exceptions"],"intermediate":["LINQ, generics, async/await, NuGet and unit testing"],"advanced":["CLR, dependency injection, performance, networking and .NET architecture"],"expert":["Runtime internals, profiling, distributed services and production design"]},
+    "javascript": {"beginner":["Values, variables, functions, arrays, objects and control flow","DOM basics, modules and browser events"],"intermediate":["Promises, async/await, fetch, Node.js and package management"],"advanced":["Event loop, closures, performance, security and frontend/backend architecture"],"expert":["Runtime internals, rendering performance and scalable JavaScript systems"]},
+    "r": {"beginner":["R syntax, vectors, factors, lists, data frames and functions","Importing data and basic visualization"],"intermediate":["Data transformation, packages, statistical tests and reproducible reports"],"advanced":["Modeling, vectorization, profiling and package development"],"expert":["Statistical computing, numerical methods and reproducible analytical systems"]},
+    "sql": {"beginner":["Tables, data types, SELECT, filtering, sorting and aggregates","INSERT, UPDATE, DELETE and constraints"],"intermediate":["Joins, subqueries, CTEs, views and normalization"],"advanced":["Indexes, transactions, isolation, query plans and window functions"],"expert":["Query optimization, database internals, data modeling and distributed SQL trade-offs"]},
+    "rust": {"beginner":["Syntax, variables, functions, structs, enums and pattern matching","Cargo, modules and Result/Option"],"intermediate":["Ownership, borrowing, lifetimes, traits and collections"],"advanced":["Concurrency, async Rust, unsafe boundaries, macros and profiling"],"expert":["Compiler model, API soundness, systems design and performance engineering"]},
+    "php": {"beginner":["Syntax, variables, arrays, functions and control flow","Forms, HTTP basics and database access"],"intermediate":["Composer, namespaces, OOP, exceptions and testing"],"advanced":["Security, modern PHP types, performance and framework architecture"],"expert":["Runtime behavior, scalable web architecture and production operations"]},
+    "visual-basic": {"beginner":["VB syntax, variables, conditions, loops and procedures","Forms, events and basic classes"],"intermediate":["Collections, LINQ, .NET libraries and exception handling"],"advanced":["Async programming, application architecture, testing and interop"],"expert":["CLR behavior, maintainability and enterprise .NET design"]},
+    "go": {"beginner":["Syntax, types, functions, structs and interfaces","Packages, modules and error handling"],"intermediate":["Goroutines, channels, HTTP services and testing"],"advanced":["Concurrency patterns, profiling, generics and service architecture"],"expert":["Runtime internals, distributed systems and production reliability"]},
+    "typescript": {"beginner":["JavaScript foundations, types, interfaces and functions","Objects, arrays, modules and compiler configuration"],"intermediate":["Generics, unions, narrowing, async code and declarations"],"advanced":["Type-level programming, project references, build systems and API design"],"expert":["Type system limits, library design and large-scale application architecture"]},
+    "swift": {"beginner":["Syntax, optionals, functions, structs and enums","Collections, protocols and error handling"],"intermediate":["ARC, generics, closures, concurrency and Swift Package Manager"],"advanced":["Actors, async/await, performance and app architecture"],"expert":["Swift runtime, memory model and production Apple-platform design"]},
+    "kotlin": {"beginner":["Syntax, null safety, functions, classes and collections","Data classes, sealed types and extension functions"],"intermediate":["Coroutines, flows, generics, Gradle and Android fundamentals"],"advanced":["Structured concurrency, performance and multiplatform architecture"],"expert":["Kotlin compiler/runtime behavior and scalable mobile/server design"]},
+    "ruby": {"beginner":["Syntax, objects, collections, blocks and methods","Files, exceptions and gems"],"intermediate":["Modules, metaprogramming basics, Bundler and testing"],"advanced":["Concurrency, performance, security and web application architecture"],"expert":["Ruby runtime, framework internals and production system design"]},
+    "dart": {"beginner":["Syntax, types, functions, collections and null safety","Classes, futures and streams"],"intermediate":["Async/await, isolates, packages and Flutter widgets"],"advanced":["State management, rendering, testing and app architecture"],"expert":["Dart runtime, performance profiling and large Flutter application design"]},
+    "matlab": {"beginner":["Workspace, arrays, scripts, functions and plotting","Tables, matrices and file import"],"intermediate":["Vectorization, numerical methods, toolboxes and testing"],"advanced":["Performance profiling, simulation and code generation"],"expert":["Numerical algorithm design, parallel computing and scientific workflow engineering"]},
+    "fortran": {"beginner":["Program structure, types, control flow and procedures","Arrays, input/output and modules"],"intermediate":["Derived types, allocatable arrays, interfaces and build tools"],"advanced":["Numerical performance, parallelism, coarrays and interoperability"],"expert":["Compiler optimization, HPC architecture and scientific library design"]},
+    "delphi-pascal": {"beginner":["Pascal syntax, types, control flow and procedures","Records, arrays, units and basic classes"],"intermediate":["Object-oriented design, generics, exceptions and project tooling"],"advanced":["Memory management, component frameworks, database access and testing"],"expert":["RTL/VCL/FMX internals, interoperability and maintainable desktop architecture"]},
+    "html": {"beginner":["Document structure, elements, attributes, links and images","Forms, tables and semantic elements"],"intermediate":["Accessibility, metadata, responsive structure and browser APIs"],"advanced":["Web standards, performance, security boundaries and progressive enhancement"],"expert":["Semantic architecture, accessibility engineering and standards-based design"]},
+    "css": {"beginner":["Selectors, cascade, specificity, box model and units","Typography, colors and spacing"],"intermediate":["Flexbox, Grid, responsive design and custom properties"],"advanced":["Container queries, animations, architecture and rendering performance"],"expert":["Design systems, maintainable CSS architecture and cross-browser debugging"]},
+    "shell": {"beginner":["Commands, paths, variables, quoting and exit codes","Pipes, redirection, conditions and loops"],"intermediate":["Functions, arguments, traps, text processing and portable scripts"],"advanced":["Process control, defensive scripting, permissions and automation design"],"expert":["Shell portability, operational safety and reliable system orchestration"]},
+    "perl": {"beginner":["Syntax, scalars, arrays, hashes and control flow","Regular expressions and file handling"],"intermediate":["References, modules, CPAN, packages and testing"],"advanced":["Object systems, performance, secure text processing and interoperability"],"expert":["Perl runtime behavior and robust automation/data-processing architecture"]},
+    "lua": {"beginner":["Syntax, values, tables, functions and control flow","Modules and basic scripting"],"intermediate":["Metatables, coroutines, iterators and embedding"],"advanced":["Garbage collection, performance, sandboxing and host integration"],"expert":["VM internals, embedding architecture and safe extension design"]},
+    "haskell": {"beginner":["Expressions, functions, types, lists and pattern matching","Modules and recursion"],"intermediate":["Typeclasses, algebraic data types, higher-order functions and IO"],"advanced":["Monads, applicatives, laziness, concurrency and performance"],"expert":["Type system design, compiler concepts and functional architecture"]},
+}
+
+
+def _with_learning_path(item: dict[str, Any]) -> dict[str, Any]:
+    result = dict(item)
+    result["learning_path"] = LEARNING_PATHS.get(item["id"], {})
+    return result
+
+
 def list_languages() -> dict[str, Any]:
     return {
         "count": len(LANGUAGES),
         "coverage_goal": "beginner-to-advanced practical assistance",
         "proficiency_claim": "not_certified_or_guaranteed",
         "toolchain_status": "query_available_at_/api/languages/toolchains",
-        "languages": LANGUAGES,
+        "languages": [_with_learning_path(item) for item in LANGUAGES],
     }
 
 
 def get_language(language_id: str) -> dict[str, Any] | None:
     item = _BY_ID.get(language_id.strip().lower())
-    return dict(item) if item else None
+    return _with_learning_path(item) if item else None
 
 
 def detect_languages(paths: list[str]) -> dict[str, Any]:
