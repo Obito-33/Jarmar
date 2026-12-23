@@ -25,18 +25,18 @@ def _repository_name(repository: str) -> str:
     return value
 
 
-async def _get_repository_client(repository: str) -> tuple[httpx.AsyncClient, str]:
-    # Kept as a small helper for consistent URL construction; callers own the client.
-    return httpx.AsyncClient(timeout=15.0, follow_redirects=False), (
-        f"https://api.github.com/repos/{_repository_name(repository)}"
-    )
-
-
 async def list_public_branches(repository: str) -> dict[str, object]:
     """List up to 100 branches and their commit SHAs without changing the repository."""
     value = _repository_name(repository)
     try:
         async with httpx.AsyncClient(timeout=15.0, follow_redirects=False) as client:
+            meta_response = await client.get(f"https://api.github.com/repos/{value}", headers=_HEADERS)
+            if meta_response.status_code == 404:
+                raise GitHubInspectionError("Repository not found or it is private.")
+            if meta_response.status_code == 403:
+                raise GitHubInspectionError("GitHub API rate limit reached. Try again later.")
+            meta_response.raise_for_status()
+            default_branch = meta_response.json().get("default_branch")
             response = await client.get(
                 f"https://api.github.com/repos/{value}/branches",
                 params={"per_page": 100},
@@ -62,7 +62,12 @@ async def list_public_branches(repository: str) -> dict[str, object]:
             and isinstance(item.get("commit"), dict)
             and isinstance(item["commit"].get("sha"), str)
         ]
-        return {"repository": value, "branches": branches, "read_only": True}
+        return {
+            "repository": value,
+            "default_branch": default_branch,
+            "branches": branches,
+            "read_only": True,
+        }
     except GitHubInspectionError:
         raise
     except (httpx.HTTPError, ValueError, KeyError, TypeError) as exc:
