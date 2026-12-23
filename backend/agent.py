@@ -1,102 +1,174 @@
 """Bounded one-shot agent for explicitly registered local workspaces."""
 from __future__ import annotations
-import json, re, shutil
+
+import json
+import re
+import shutil
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
+
 from backend.ai.router import AIProviderError, agent_completion
 from backend.github import GitHubInspectionError, inspect_public_repository
-from backend.workspaces import IGNORED_NAMES, MAX_FILE_BYTES, WorkspaceError, _root, list_files, read_file, write_file
+from backend.workspaces import (
+    IGNORED_NAMES, MAX_FILE_BYTES, WorkspaceError, _root,
+    list_files, read_file, write_file,
+)
 
 MAX_STEPS = 12
 BLOCKED = {".env", ".env.local", ".env.production", "id_rsa", "id_ed25519"}
 SYSTEM = """You are JARMAR, an autonomous coding agent. Complete the user's goal in one run.
-Return exactly one JSON tool call per turn:
+Do not ask routine questions. Use sensible defaults and complete all safe steps.
+Return exactly one JSON object per turn. Include a concise "plan" array in your first response.
+Available tool calls:
 {"tool":"list_files","args":{"path":""}}
 {"tool":"read_file","args":{"path":"relative/file"}}
-{"tool":"search_files","args":{"query":"text"}}\n{"tool":"inspect_github","args":{"repository":"owner/repository"}}
+{"tool":"search_files","args":{"query":"text"}}
+{"tool":"inspect_github","args":{"repository":"owner/repository"}}
 {"tool":"write_file","args":{"path":"relative/file","content":"complete UTF-8 content"}}
-Include a concise "plan" array with the first tool call. When finished return {"final":"result","summary":["completed item"]}.
-Do not ask routine questions. Use sensible defaults. Work only inside the registered workspace.
-Never read credentials or hidden folders. Never delete files, run shell commands, install packages,
-publish/deploy, send external messages, or access arbitrary network resources. No malware,
-credential theft, surveillance, or security bypasses. Read an existing file before changing it.
+When finished return {"final":"result","summary":["completed item"]}.
+Work only inside the registered workspace. Never read credentials or hidden folders.
+Never delete files, run shell commands, install packages, publish/deploy, send external messages,
+or access arbitrary network resources. No malware, credential theft, surveillance, or security
+bypasses. Read an existing file before changing it. GitHub inspection is public and read-only.
 The runtime creates a timestamped backup before replacing files. Keep files <= 1 MB.
 """
+
 
 def safe_path(value: str) -> str:
     value = str(value or "").replace("\\", "/").strip()
     parts = Path(value).parts
-    if not value or Path(value).is_absolute() or any(p in {"..", "."} for p in parts):
+    if not value or Path(value).is_absolute() or any(part in {"..", "."} for part in parts):
         raise WorkspaceError("Use a normal relative path inside the workspace.")
-    if any(p.startswith(".") or p in IGNORED_NAMES for p in parts) or Path(value).name.lower() in BLOCKED:
-        raise WorkspaceError("Hidden, generated, and credential files are blocked.")
+    if any(part.startswith(".") or part in IGNORED_NAMES for part in parts):
+        raise WorkspaceError("Hidden and generated paths are blocked.")
+    if Path(value).name.lower() in BLOCKED:
+        raise WorkspaceError("Credential files are blocked.")
     return value
+
 
 def search_files(workspace_id: str, query: str) -> dict[str, Any]:
     root = _root(workspace_id)[1]
     needle = query.casefold().strip()
-    if not needle: raise WorkspaceError("Search query cannot be empty.")
-    found, scanned = [], 0
+    if not needle:
+        raise WorkspaceError("Search query cannot be empty.")
+    found: list[dict[str, object]] = []
+    scanned = 0
     for file in root.rglob("*"):
-        if len(found) >= 30 or scanned >= 1200: break
-        rel = file.relative_to(root)
-        if not file.is_file() or any(p.startswith(".") or p in IGNORED_NAMES for p in rel.parts): continue
-        try: file.resolve(strict=True).relative_to(root)
-        except (OSError, ValueError): continue
-        if file.name.lower() in BLOCKED or file.stat().st_size > 200000: continue
+        if len(found) >= 30 or scanned >= 1200:
+            break
+        relative = file.relative_to(root)
+        if not file.is_file() or any(part.startswith(".") or part in IGNORED_NAMES for part in relative.parts):
+            continue
+        try:
+            file.resolve(strict=True).relative_to(root)
+        except (OSError, ValueError):
+            continue
+        if file.name.lower() in BLOCKED or file.stat().st_size > 200000:
+            continue
         scanned += 1
-        try: lines = file.read_text(encoding="utf-8").splitlines()
-        except (OSError, UnicodeDecodeError): continue
-        for n, line in enumerate(lines, 1):
+        try:
+            lines = file.read_text(encoding="utf-8").splitlines()
+        except (OSError, UnicodeDecodeError):
+            continue
+        for number, line in enumerate(lines, 1):
             if needle in line.casefold():
-                found.append({"path": rel.as_posix(), "line": n, "text": line[:300]})
-                if len(found) >= 30: break
+                found.append({"path": relative.as_posix(), "line": number, "text": line[:300]})
+                if len(found) >= 30:
+                    break
     return {"matches": found, "files_scanned": scanned}
+
 
 def parse_json(raw: str) -> dict[str, Any]:
     value = raw.strip()
-    if value.startswith("```"): value = re.sub(r"^```(?:json)?\s*|\s*```$", "", value, flags=re.I)
-    try: result = json.loads(value)
-    except json.JSONDecodeError as exc: raise AIProviderError("Model returned invalid agent JSON; retry.") from exc
-    if not isinstance(result, dict): raise AIProviderError("Model returned an invalid agent instruction.")
+    if value.startswith("```"):
+        value = re.sub(r"^```(?:json)?\s*|\s*```$", "", value, flags=re.I)
+    try:
+        result = json.loads(value)
+    except json.JSONDecodeError as exc:
+        raise AIProviderError("Model returned invalid agent JSON; retry.") from exc
+    if not isinstance(result, dict):
+        raise AIProviderError("Model returned an invalid agent instruction.")
     return result
 
-async def run_task(workspace_id: str, task: str, provider_id: str | None = None) -> dict[str, Any]:
-    if not task.strip(): raise ValueError("Task cannot be empty.")
+
+async def run_task(
+    workspace_id: str, task: str, provider_id: str | None = None
+) -> dict[str, Any]:
+    if not task.strip():
+        raise ValueError("Task cannot be empty.")
     _root(workspace_id)
-    messages = [{"role":"system","content":SYSTEM},
-                {"role":"user","content":f"Goal: {task.strip()[:12000]}\\nInspect the project and complete the goal."}]
-    log = []
+    messages = [
+        {"role": "system", "content": SYSTEM},
+        {"role": "user", "content": f"Goal: {task.strip()[:12000]}\nInspect the project and complete the goal."},
+    ]
+    log: list[dict[str, str]] = []
+    plan: list[str] = []
     for step in range(1, MAX_STEPS + 1):
         response = await agent_completion(messages, provider_id)
         decision = parse_json(response["reply"])
+        if not plan and isinstance(decision.get("plan"), list):
+            plan = [str(item)[:240] for item in decision["plan"][:10]]
         tool = decision.get("tool")
         if not tool:
-            return {"status":"completed","final":str(decision.get("final","Task finished.")),
-                    "summary":decision.get("summary",[]),"steps":log,"model":response["model"]}
-        args = decision.get("args") if isinstance(decision.get("args"),dict) else {}
+            return {
+                "status": "completed",
+                "final": str(decision.get("final", "Task finished.")),
+                "plan": plan,
+                "summary": decision.get("summary", []),
+                "steps": log,
+                "model": response["model"],
+            }
+        args = decision.get("args") if isinstance(decision.get("args"), dict) else {}
         try:
-            if tool == "list_files": result = list_files(workspace_id, str(args.get("path","")))
+            if tool == "list_files":
+                result = list_files(workspace_id, str(args.get("path", "")))
             elif tool == "read_file":
-                path = safe_path(args.get("path","")); result = read_file(workspace_id,path)
+                path = safe_path(args.get("path", ""))
+                result = read_file(workspace_id, path)
                 result["content"] = result["content"][:MAX_FILE_BYTES]
-            elif tool == "search_files": result = search_files(workspace_id,str(args.get("query","")))\n            elif tool == "inspect_github": result = await inspect_public_repository(str(args.get("repository","")))
+            elif tool == "search_files":
+                result = search_files(workspace_id, str(args.get("query", "")))
+            elif tool == "inspect_github":
+                result = await inspect_public_repository(str(args.get("repository", "")))
             elif tool == "write_file":
-                path = safe_path(args.get("path","")); content = args.get("content")
-                if not isinstance(content,str) or len(content.encode("utf-8")) > MAX_FILE_BYTES:
+                path = safe_path(args.get("path", ""))
+                content = args.get("content")
+                if not isinstance(content, str) or len(content.encode("utf-8")) > MAX_FILE_BYTES:
                     raise WorkspaceError("File must be text and no larger than 1 MB.")
-                root = _root(workspace_id)[1]; target = (root / path).resolve(strict=False); target.relative_to(root)
+                root = _root(workspace_id)[1]
+                target = (root / path).resolve(strict=False)
+                target.relative_to(root)
                 existed = target.is_file()
                 if existed:
-                    backup_dir = root / ".jarmar-backups"; backup_dir.mkdir(exist_ok=True)
+                    backup_dir = root / ".jarmar-backups"
+                    backup_dir.mkdir(exist_ok=True)
                     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
                     shutil.copy2(target, backup_dir / f"{stamp}-{target.name}.bak")
-                result = write_file(workspace_id,path,content)
+                result = write_file(workspace_id, path, content)
                 result["backup_created"] = str(existed).lower()
-            else: raise WorkspaceError("Unknown tool. Available: list_files, read_file, search_files, write_file, inspect_github.")
-        except (WorkspaceError, GitHubInspectionError, OSError, ValueError) as exc: result = {"error":str(exc)}
-        log.append({"step":str(step),"tool":str(tool),"status":"blocked" if "error" in result else "ok"})
-        messages.extend([{"role":"assistant","content":json.dumps(decision,ensure_ascii=False)},
-                         {"role":"user","content":"Tool result: "+json.dumps(result,ensure_ascii=False)[:12000]+"\\nContinue the original goal or return final JSON."}])
-    return {"status":"step_limit","final":"Stopped at the safe 12-step limit; review progress and run a follow-up task.","plan":plan,"summary":[],"steps":log,"model":response.get("model","unknown")}
+            else:
+                raise WorkspaceError(
+                    "Unknown tool. Available: list_files, read_file, search_files, "
+                    "inspect_github, write_file."
+                )
+        except (WorkspaceError, GitHubInspectionError, OSError, ValueError) as exc:
+            result = {"error": str(exc)}
+        log.append({
+            "step": str(step),
+            "tool": str(tool),
+            "status": "blocked" if "error" in result else "ok",
+        })
+        messages.extend([
+            {"role": "assistant", "content": json.dumps(decision, ensure_ascii=False)},
+            {"role": "user", "content": "Tool result: " + json.dumps(result, ensure_ascii=False)[:12000]
+             + "\nContinue the original goal or return final JSON."},
+        ])
+    return {
+        "status": "step_limit",
+        "final": "Stopped at the safe 12-step limit; review progress and run a follow-up task.",
+        "plan": plan,
+        "summary": [],
+        "steps": log,
+        "model": response.get("model", "unknown"),
+    }
