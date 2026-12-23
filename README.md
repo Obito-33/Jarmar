@@ -11,6 +11,7 @@ JARMAR is a localhost-first personal AI workspace combining authorized AI provid
 - One-shot agent runner with bounded inspect/search/read/write steps, persistent run history and timestamped backups before replacements.
 - Public GitHub repository metadata, tree and README inspection (read-only).
 - Non-executing static validation of Python and JSON files in a registered workspace; it reports syntax errors without running project code.
+- Editor change preview, per-file backup history and explicit restore; restoring a version first preserves the current file as another backup.
 
 ## Requirements
 - Python 3.11+
@@ -47,6 +48,7 @@ Open http://127.0.0.1:5173. Configure a provider in the local .env file. In Codi
 1. Core backend, chat, persistence and desktop dashboard — foundation implemented.
 2. Local project explorer and editor — foundation implemented.
 3. Non-executing Python/JSON static validation — implemented.
+4. Editor preview and backup restore — implemented.
 4. GitHub repository analysis — public read-only inspection implemented; private repos and write workflows pending.
 5. Diff preview and explicit apply — pending.
 6. Permission-gated PC automation — pending.
