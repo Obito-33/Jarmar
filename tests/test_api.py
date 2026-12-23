@@ -46,3 +46,21 @@ def test_language_catalogue_and_detection_endpoints():
     }
     assert detail.status_code == 200
     assert detail.json()["name"] == "Rust"
+
+
+def test_language_toolchain_and_manifest_detection_endpoints():
+    with TestClient(app) as client:
+        checked = client.get("/api/languages/toolchains")
+        selected = client.post("/api/languages/toolchains/check", json={"language_ids": ["python", "rust"]})
+        invalid = client.post("/api/languages/toolchains/check", json={"language_ids": ["made-up"]})
+        detected = client.post("/api/languages/detect", json={
+            "paths": ["Cargo.toml", "src/main.rs", "package.json", "tsconfig.json"]
+        })
+    assert checked.status_code == 200
+    assert len(checked.json()["languages"]) == 26
+    assert selected.status_code == 200
+    assert [item["id"] for item in selected.json()["languages"]] == ["python", "rust"]
+    assert invalid.status_code == 422
+    assert {"rust", "javascript", "typescript"} <= {
+        item["id"] for item in detected.json()["detected"]
+    }
