@@ -121,7 +121,7 @@ def list_backups(workspace_id: str, relative_path: str) -> list[dict[str, str]]:
     for item in backup_dir.iterdir():
         if not item.is_file() or item.is_symlink() or not item.name.endswith(suffix):
             continue
-        if not re.fullmatch(r"\\d{8}T\\d{12}Z-" + re.escape(target.name) + r"\\.bak", item.name):
+        if not re.fullmatch(r"\d{8}T\d{12}Z-" + re.escape(target.name) + r"\.bak", item.name):
             continue
         try:
             item.resolve(strict=True).relative_to(backup_dir.resolve(strict=True))
@@ -135,7 +135,7 @@ def restore_backup(workspace_id: str, relative_path: str, backup_id: str) -> dic
     _, root, target = _target(workspace_id, relative_path)
     if not relative_path or target == root or not target.parent.is_dir():
         raise WorkspaceError("Select a valid file in the registered workspace.")
-    if not re.fullmatch(r"\\d{8}T\\d{12}Z-" + re.escape(target.name) + r"\\.bak", backup_id):
+    if not re.fullmatch(r"\d{8}T\d{12}Z-" + re.escape(target.name) + r"\.bak", backup_id):
         raise WorkspaceError("Invalid backup identifier.")
     backup_dir = root / ".jarmar-backups"
     backup = backup_dir / backup_id
