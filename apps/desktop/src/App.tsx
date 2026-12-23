@@ -172,7 +172,8 @@ function CodingWorkspace() {
 export default function App() {
   const [active, setActive] = useState("AI Chat");
   const [health, setHealth] = useState<Health | null>(null);
-  const [model, setModel] = useState<ModelStatus | null>(null);\n  const [selectedModel, setSelectedModel] = useState("");
+  const [model, setModel] = useState<ModelStatus | null>(null);
+  const [selectedModel, setSelectedModel] = useState("");
   const [messages, setMessages] = useState<Message[]>([{ role:"assistant", content:"Welcome to JARMAR. Give me one goal and I will handle the permitted steps in one run." }]);
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
