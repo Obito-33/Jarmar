@@ -2,17 +2,16 @@ import { useEffect, useMemo, useState } from "react";
 import {
   Activity, Bot, Code2, FolderKanban, Github, Laptop, MessageSquare,
   PanelLeftClose, Plus, Send, Settings2, ShieldCheck, Smartphone, Sparkles,
-  TerminalSquare, Workflow, Zap,
+  Workflow, Save, Folder, FileCode2, RefreshCw, ChevronRight, AlertCircle,
 } from "lucide-react";
 
 const API = import.meta.env.VITE_MODX_API_URL || "http://127.0.0.1:8765";
-
 type Health = { status: string; app: string; version: string };
-type ModelStatus = {
-  provider?: string; model?: string | null; configured?: boolean;
-  base_url?: string | null; timeout_seconds?: number; note?: string;
-};
+type ModelStatus = { provider?: string; model?: string | null; configured?: boolean; base_url?: string | null };
 type Message = { role: "user" | "assistant"; content: string };
+type Workspace = { id: string; name: string; path: string };
+type Entry = { name: string; path: string; kind: "file" | "directory" };
+type Listing = { workspace: Workspace; path: string; entries: Entry[] };
 
 const nav = [
   { label: "Workspace", icon: FolderKanban },
@@ -24,13 +23,114 @@ const nav = [
   { label: "Automations", icon: Workflow },
 ];
 
+async function api<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(API + path, {
+    ...init,
+    headers: { "Content-Type": "application/json", ...(init?.headers || {}) },
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.detail || "MODX API request failed.");
+  return data as T;
+}
+
+function CodingWorkspace() {
+  const [projects, setProjects] = useState<Workspace[]>([]);
+  const [selected, setSelected] = useState("");
+  const [folderPath, setFolderPath] = useState("");
+  const [listing, setListing] = useState<Listing | null>(null);
+  const [filePath, setFilePath] = useState("");
+  const [content, setContent] = useState("");
+  const [dirty, setDirty] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState("");
+
+  async function loadProjects() {
+    const rows = await api<Workspace[]>("/api/workspaces");
+    setProjects(rows);
+    if (!selected && rows.length) setSelected(rows[0].id);
+  }
+  async function browse(id: string, path = "") {
+    setBusy(true); setNotice("");
+    try {
+      const data = await api<Listing>(`/api/workspaces/${id}/files?path=${encodeURIComponent(path)}`);
+      setListing(data); setSelected(id); setFilePath(""); setContent(""); setDirty(false);
+    } catch (e) { setNotice(e instanceof Error ? e.message : "Could not browse folder."); }
+    finally { setBusy(false); }
+  }
+  async function openFile(path: string) {
+    if (!selected) return;
+    setBusy(true); setNotice("");
+    try {
+      const data = await api<{content:string}>(`/api/workspaces/${selected}/file?path=${encodeURIComponent(path)}`);
+      setFilePath(path); setContent(data.content); setDirty(false);
+    } catch (e) { setNotice(e instanceof Error ? e.message : "Could not open file."); }
+    finally { setBusy(false); }
+  }
+  async function registerFolder() {
+    if (!folderPath.trim()) return;
+    setBusy(true); setNotice("");
+    try {
+      const project = await api<Workspace>("/api/workspaces", {
+        method: "POST", body: JSON.stringify({ path: folderPath.trim() }),
+      });
+      const rows = await api<Workspace[]>("/api/workspaces");
+      setProjects(rows); setFolderPath(""); await browse(project.id);
+      setNotice("Project folder registered.");
+    } catch (e) { setNotice(e instanceof Error ? e.message : "Could not register folder."); }
+    finally { setBusy(false); }
+  }
+  async function saveFile() {
+    if (!selected || !filePath) return;
+    setBusy(true); setNotice("");
+    try {
+      await api(`/api/workspaces/${selected}/file?path=${encodeURIComponent(filePath)}`,
+        { method: "PUT", body: JSON.stringify({ content }) });
+      setDirty(false); setNotice("File saved successfully.");
+    } catch (e) { setNotice(e instanceof Error ? e.message : "Save failed."); }
+    finally { setBusy(false); }
+  }
+  useEffect(() => { void loadProjects().catch(e => setNotice(e.message)); }, []);
+  useEffect(() => { if (selected && !listing) void browse(selected); }, [selected]);
+  const crumbs = listing?.path ? listing.path.split("/") : [];
+  return <section className="coding-layout">
+    <div className="coding-heading"><div><div className="eyebrow">LOCAL PROJECT WORKSPACE</div><h1>Build with <em>MODX.</em></h1><p>Open a local folder, inspect files, edit code and save safely.</p></div><span className="secure-pill"><ShieldCheck size={14}/> Scoped file access</span></div>
+    <div className="project-register">
+      <input value={folderPath} onChange={e=>setFolderPath(e.target.value)} placeholder="Absolute folder path (example: C:\\Users\\You\\Projects\\app)" />
+      <button onClick={()=>void registerFolder()} disabled={busy || !folderPath.trim()}><Plus size={15}/> Add folder</button>
+    </div>
+    <div className="ide-shell">
+      <aside className="file-panel">
+        <div className="file-panel-head"><b>PROJECTS</b><button className="icon-btn" onClick={()=>void loadProjects()} title="Refresh"><RefreshCw size={14}/></button></div>
+        <select value={selected} onChange={e=>void browse(e.target.value)} aria-label="Select project">
+          <option value="">Select project</option>{projects.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}
+        </select>
+        <div className="file-panel-head"><b>EXPLORER</b>{listing && <button className="icon-btn" onClick={()=>void browse(selected, listing.path)} title="Refresh files"><RefreshCw size={14}/></button>}</div>
+        <div className="breadcrumbs">{listing?.workspace.name || "No folder"}{crumbs.map((part,i)=><span key={i}> / {part}</span>)}</div>
+        <div className="file-list">
+          {listing?.path && <button className="file-entry" onClick={()=>void browse(selected, crumbs.slice(0,-1).join("/"))}><Folder size={14}/> ..</button>}
+          {listing?.entries.map(entry=><button key={entry.path} className={"file-entry " + (filePath===entry.path?"active":"")} onClick={()=>entry.kind==="directory" ? void browse(selected,entry.path) : void openFile(entry.path)}>
+            {entry.kind==="directory" ? <Folder size={14}/> : <FileCode2 size={14}/>}<span>{entry.name}</span>{entry.kind==="directory" && <ChevronRight size={12}/>}
+          </button>)}
+          {!listing && <p className="empty-files">Register a folder to see its files.</p>}
+          {listing && listing.entries.length===0 && <p className="empty-files">This folder is empty.</p>}
+        </div>
+      </aside>
+      <div className="editor-panel">
+        <div className="editor-toolbar"><span><FileCode2 size={14}/>{filePath || "No file selected"}{dirty && <i> • unsaved</i>}</span><button onClick={()=>void saveFile()} disabled={!filePath || !dirty || busy}><Save size={14}/> Save</button></div>
+        <textarea className="code-editor" spellCheck={false} value={content} onChange={e=>{setContent(e.target.value);setDirty(true);}} placeholder="Choose a text file from the explorer to start editing..." />
+        <div className="editor-status"><span>{filePath ? "UTF-8 · Local file" : "Ready"}</span><span>{content.length.toLocaleString()} characters</span></div>
+      </div>
+    </div>
+    {notice && <div className="workspace-notice"><AlertCircle size={14}/>{notice}</div>}
+    <p className="workspace-footnote"><ShieldCheck size={13}/> MODX can only access folders you register. No terminal commands or automatic code execution are enabled.</p>
+  </section>;
+}
+
 export default function App() {
   const [active, setActive] = useState("AI Chat");
   const [health, setHealth] = useState<Health | null>(null);
   const [model, setModel] = useState<ModelStatus | null>(null);
-  const [messages, setMessages] = useState<Message[]>([
-    { role: "assistant", content: "Welcome to MODX. Your personal AI workspace is ready to connect to a configured model. What would you like to work on?" },
-  ]);
+  const [messages, setMessages] = useState<Message[]>([{ role:"assistant", content:"Welcome to MODX. Your personal AI workspace is ready to connect to a configured model. What would you like to work on?" }]);
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -38,73 +138,48 @@ export default function App() {
 
   async function refreshStatus() {
     try {
-      const [h, m] = await Promise.all([
-        fetch(API + "/api/health").then(r => r.ok ? r.json() : Promise.reject()),
-        fetch(API + "/api/models").then(r => r.ok ? r.json() : Promise.reject()),
-      ]);
+      const [h,m] = await Promise.all([api<Health>("/api/health"),api<ModelStatus>("/api/models")]);
       setHealth(h); setModel(m);
-    } catch {
-      setHealth(null); setModel(null);
-    }
+    } catch { setHealth(null); setModel(null); }
   }
-
-  useEffect(() => { void refreshStatus(); const id = window.setInterval(refreshStatus, 12000); return () => window.clearInterval(id); }, []);
-
+  useEffect(()=>{ void refreshStatus(); const id=window.setInterval(()=>void refreshStatus(),12000); return ()=>window.clearInterval(id); },[]);
   async function sendMessage() {
-    const message = draft.trim();
-    if (!message || busy) return;
-    setMessages(prev => [...prev, { role: "user", content: message }]);
-    setDraft(""); setBusy(true); setError("");
+    const message=draft.trim(); if(!message || busy) return;
+    setMessages(prev=>[...prev,{role:"user",content:message}]); setDraft(""); setBusy(true); setError("");
     try {
-      const response = await fetch(API + "/api/chat", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message }),
-      });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.detail || "The AI request failed.");
-      setMessages(prev => [...prev, { role: "assistant", content: data.reply }]);
-    } catch (e) {
-      const reason = e instanceof Error ? e.message : "Could not reach MODX backend.";
-      setError(reason);
-    } finally { setBusy(false); }
+      const data=await api<{reply:string}>("/api/chat",{method:"POST",body:JSON.stringify({message})});
+      setMessages(prev=>[...prev,{role:"assistant",content:data.reply}]);
+    } catch(e) { setError(e instanceof Error?e.message:"Could not reach MODX backend."); }
+    finally { setBusy(false); }
   }
-
-  const connectionLabel = health ? "Backend connected" : "Backend offline";
-  const statusClass = health ? "online" : "offline";
-  const modelLabel = useMemo(() => model?.configured ? (model.model || "Model configured") : "Model not configured", [model]);
-
-  return (
-    <div className="shell">
-      <aside className="sidebar">
-        <div className="brand"><div className="brand-mark"><Sparkles size={19}/></div><div><b>MODX</b><small>PERSONAL AI SYSTEM</small></div><button className="icon-btn collapse"><PanelLeftClose size={17}/></button></div>
-        <button className="new-chat" onClick={() => { setMessages([{role:"assistant",content:"New MODX conversation. What are we building today?"}]); setActive("AI Chat"); }}><Plus size={16}/> New conversation</button>
-        <div className="nav-label">WORKSPACE</div>
-        <nav>{nav.map(item => <button key={item.label} className={active === item.label ? "nav-item selected" : "nav-item"} onClick={() => setActive(item.label)}><item.icon size={17}/><span>{item.label}</span>{item.label === "AI Chat" && <i/>}</button>)}</nav>
-        <div className="sidebar-bottom">
-          <div className="local-card"><ShieldCheck size={16}/><div><b>Local-first mode</b><small>API bound to localhost</small></div></div>
-          <button className="nav-item" onClick={() => setShowSettings(v => !v)}><Settings2 size={17}/> Settings</button>
-          <div className="profile"><div className="avatar">M</div><div><b>MODX User</b><small>Personal workspace</small></div><span className="dots">•••</span></div>
-        </div>
-      </aside>
-
-      <main className="main">
-        <header className="topbar"><div className="crumb">MODX <span>/</span> {active}</div><div className="top-actions"><div className={"connection " + statusClass}><span/>{connectionLabel}</div><button className="icon-btn" onClick={() => setShowSettings(v => !v)} title="Settings"><Settings2 size={18}/></button></div></header>
-        {showSettings && <section className="settings-panel"><b>Connection settings</b><p>Backend URL: <code>{API}</code></p><p>Provider: {model?.provider || "Not available"}</p><p>Model: {modelLabel}</p><p className="muted">Configure credentials in your local .env file. MODX never displays your API key.</p></section>}
-        {active === "AI Chat" ? (
-          <section className="chat-layout">
-            <div className="chat-heading"><div><div className="eyebrow"><span className="pulse"/> YOUR AI WORKSPACE</div><h1>What are we building <em>today?</em></h1><p>One workspace for ideas, code, projects and automation.</p></div><div className="model-chip"><Bot size={15}/><span>{modelLabel}</span></div></div>
-            <div className="messages">
-              {messages.map((m, i) => <div className={"message " + m.role} key={i}><div className="message-avatar">{m.role === "assistant" ? <Sparkles size={16}/> : "Y"}</div><div className="message-body"><div className="message-name">{m.role === "assistant" ? "MODX Assistant" : "You"}</div><p>{m.content}</p></div></div>)}
-              {busy && <div className="message assistant"><div className="message-avatar"><Sparkles size={16}/></div><div className="message-body"><div className="message-name">MODX Assistant</div><p className="typing">Thinking<span>.</span><span>.</span><span>.</span></p></div></div>}
-              {error && <div className="error-note"><Activity size={15}/>{error}</div>}
-            </div>
-            <div className="composer-wrap"><div className="composer"><textarea value={draft} onChange={e => setDraft(e.target.value)} onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void sendMessage(); } }} placeholder="Ask MODX to help you build something..." rows={2}/><div className="composer-footer"><span><Zap size={13}/> Enter to send · Shift + Enter for new line</span><button className="send-btn" onClick={() => void sendMessage()} disabled={busy || !draft.trim()}><Send size={15}/> Send</button></div></div><div className="privacy-note"><ShieldCheck size={12}/> Your workspace runs locally. Provider requests go only to the endpoint you configure.</div></div>
-          </section>
-        ) : (
-          <section className="module-page"><div className="module-icon"><Sparkles size={24}/></div><div className="eyebrow">COMING IN THE NEXT MILESTONE</div><h1>{active}</h1><p>This module is part of the MODX roadmap. Its foundation will be added after the desktop chat milestone.</p><div className="module-grid"><div><Code2/><b>Planned integration</b><small>Connected to the MODX AI core</small></div><div><ShieldCheck/><b>Permission controls</b><small>Actions require explicit approval</small></div><div><Activity/><b>Live activity</b><small>Progress and execution logs</small></div></div></section>
-        )}
-      </main>
-    </div>
-  );
+  const connectionLabel=health?"Backend connected":"Backend offline";
+  const modelLabel=useMemo(()=>model?.configured?(model.model||"Model configured"):"Model not configured",[model]);
+  const moduleInfo:Record<string,{desc:string;items:string[]}> = {
+    "GitHub Agent":{desc:"Repository analysis and GitHub workflows are the next integration layer.",items:["Repository tree and code analysis","Branch-aware change proposals","Review before commits and pull requests"]},
+    "PC Control":{desc:"Desktop automation will be added only with visible permission prompts.",items:["Screen understanding with user consent","Mouse and keyboard actions with approval","No hidden background control"]},
+    "Android Agent":{desc:"Android companion and secure pairing are planned.",items:["QR-based expiring pairing","Encrypted PC-to-phone channel","Revoke paired devices anytime"]},
+    "Automations":{desc:"Multi-step tasks will run with clear scopes and approval checkpoints.",items:["Task plans and activity history","Confirm sensitive or destructive steps","Pause and cancel controls"]},
+  };
+  return <div className="shell">
+    <aside className="sidebar">
+      <div className="brand"><div className="brand-mark"><Sparkles size={19}/></div><div><b>MODX</b><small>PERSONAL AI SYSTEM</small></div><button className="icon-btn collapse"><PanelLeftClose size={17}/></button></div>
+      <button className="new-chat" onClick={()=>{setMessages([{role:"assistant",content:"New MODX conversation. What are we building today?"}]);setActive("AI Chat");}}><Plus size={16}/> New conversation</button>
+      <div className="nav-label">WORKSPACE</div>
+      <nav>{nav.map(item=><button key={item.label} className={active===item.label?"nav-item selected":"nav-item"} onClick={()=>setActive(item.label)}><item.icon size={17}/><span>{item.label}</span>{item.label==="AI Chat"&&<i/>}</button>)}</nav>
+      <div className="sidebar-bottom"><div className="local-card"><ShieldCheck size={16}/><div><b>Local-first mode</b><small>API bound to localhost</small></div></div><button className="nav-item" onClick={()=>setShowSettings(v=>!v)}><Settings2 size={17}/> Settings</button><div className="profile"><div className="avatar">M</div><div><b>MODX User</b><small>Personal workspace</small></div><span className="dots">•••</span></div></div>
+    </aside>
+    <main className="main">
+      <header className="topbar"><div className="crumb">MODX <span>/</span> {active}</div><div className="top-actions"><div className={"connection "+(health?"online":"offline")}><span/>{connectionLabel}</div><button className="icon-btn" onClick={()=>setShowSettings(v=>!v)} title="Settings"><Settings2 size={18}/></button></div></header>
+      {showSettings&&<section className="settings-panel"><b>Connection settings</b><p>Backend URL: <code>{API}</code></p><p>Provider: {model?.provider||"Not available"}</p><p>Model: {modelLabel}</p><p className="muted">Configure credentials in your local .env file. MODX never displays your API key.</p></section>}
+      {(active==="Coding Agent"||active==="Workspace")?<CodingWorkspace/>:active==="AI Chat"?(
+        <section className="chat-layout">
+          <div className="chat-heading"><div><div className="eyebrow"><span className="pulse"/> YOUR AI WORKSPACE</div><h1>What are we building <em>today?</em></h1><p>One workspace for ideas, code, projects and automation.</p></div><div className="model-chip"><Bot size={15}/><span>{modelLabel}</span></div></div>
+          <div className="messages">{messages.map((m,i)=><div className={"message "+m.role} key={i}><div className="message-avatar">{m.role==="assistant"?<Sparkles size={16}/>:"Y"}</div><div className="message-body"><div className="message-name">{m.role==="assistant"?"MODX Assistant":"You"}</div><p>{m.content}</p></div></div>)}{busy&&<div className="message assistant"><div className="message-avatar"><Sparkles size={16}/></div><div className="message-body"><div className="message-name">MODX Assistant</div><p className="typing">Thinking<span>.</span><span>.</span><span>.</span></p></div></div>}{error&&<div className="error-note"><Activity size={15}/>{error}</div>}</div>
+          <div className="composer-wrap"><div className="composer"><textarea value={draft} onChange={e=>setDraft(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();void sendMessage();}}} placeholder="Ask MODX to help you build something..." rows={2}/><div className="composer-footer"><span>Enter to send · Shift + Enter for new line</span><button className="send-btn" onClick={()=>void sendMessage()} disabled={busy||!draft.trim()}><Send size={15}/> Send</button></div></div><div className="privacy-note"><ShieldCheck size={12}/> Provider requests go only to the endpoint you configure.</div></div>
+        </section>
+      ):(
+        <section className="module-page"><div className="module-icon"><Sparkles size={24}/></div><div className="eyebrow">MODX DEVELOPMENT ROADMAP</div><h1>{active}</h1><p>{moduleInfo[active]?.desc||"This MODX module is being prepared."}</p><div className="module-grid">{(moduleInfo[active]?.items||["Connected to the MODX AI core","Permission controls","Activity and progress logs"]).map((item,i)=><div key={i}><ShieldCheck/><b>{item}</b><small>{i===0?"Planned capability":"Designed with explicit user control"}</small></div>)}</div></section>
+      )}
+    </main>
+  </div>;
 }
