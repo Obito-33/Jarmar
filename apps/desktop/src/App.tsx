@@ -241,7 +241,7 @@ function CodingWorkspace({ selectedModel }: { selectedModel: string }) {
           {item.preview&&<div className="analysis-preview"><small>REVIEW ONLY — proposed text</small><pre>- {item.preview.before}{"\n"}+ {item.preview.after}</pre></div>}
         </div>)}
         {analysisResult.diagnostics_truncated&&<p>Some diagnostics were omitted because the result limit was reached.</p>}
-        {analysisResult.unsupported_languages.length>0&&<p>Built-in static analysis currently checks Python, JSON, HTML and CSS. Other language profiles are registered, but are not parsed by this analyzer yet.</p>}
+        {analysisResult.unsupported_languages.length>0&&<p>Built-in analysis checks Python, JSON, HTML, CSS, JavaScript and TypeScript. JavaScript/TypeScript checks are lexical only, not full parsers; other language profiles are not yet analyzed.</p>}
       </div>}
       {validationResult&&<pre className="oneshot-result">{validationResult}</pre>}
       {agentResult&&<pre className="oneshot-result">{agentResult}</pre>}
