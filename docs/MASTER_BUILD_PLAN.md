@@ -17,7 +17,8 @@ JARMAR is designed as one local-first agent with one goal box and a bounded tool
 - Coding-agent system guidance to understand Tamil/Tanglish/English when supported by the chosen model, inspect manifests, prefer idiomatic code, and report unavailable toolchains or tests not run.
 - Automated tests for catalogue coverage, extension detection and ambiguous `.m` files.
 - Implemented: safe PATH-only toolchain discovery, manifest-aware source/project detection, and structured beginner/intermediate/advanced/expert learning paths for all 26 profiles.
-- Still pending: compiler version interrogation, language-server integration, per-language static analyzers, documentation retrieval, and approval-gated executable test runners.
+- Implemented: PATH-only discovery of common LSP server executables for all 26 language profiles. This reports candidates and availability without launching servers.
+- Still pending: actual LSP client/session integration, compiler version interrogation, per-language static analyzers, documentation retrieval, and approval-gated executable test runners.
 
 ## Remaining build sequence
 
