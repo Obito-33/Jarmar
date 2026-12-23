@@ -7,7 +7,7 @@ import {
 
 const API = import.meta.env.VITE_MODX_API_URL || "http://127.0.0.1:8765";
 type Health = { status: string; app: string; version: string };
-type ModelStatus = { provider?: string; model?: string | null; configured?: boolean; base_url?: string | null };
+type ModelStatus = { configured?: boolean; default_model_id?: string; providers?: {id:string;name:string;model:string;base_url:string}[]; note?: string };
 type Message = { role: "user" | "assistant"; content: string };
 type Workspace = { id: string; name: string; path: string };
 type Entry = { name: string; path: string; kind: "file" | "directory" };
@@ -106,7 +106,7 @@ function CodingWorkspace() {
     setAgentBusy(true); setAgentResult(""); setNotice("");
     try {
       const result = await api<{status:string;final:string;summary?:string[];steps?:{step:string;tool:string;status:string}[]}>("/api/agent/run", {
-        method: "POST", body: JSON.stringify({ workspace_id: selected, task: agentTask.trim() })
+        method: "POST", body: JSON.stringify({ workspace_id: selected, task: agentTask.trim(), provider_id: selectedModel || undefined })
       });
       setAgentResult([result.final, ...(result.summary || []), `Steps completed: ${result.steps?.length || 0}`].join("\n"));
       await loadAgentHistory();
@@ -172,7 +172,7 @@ function CodingWorkspace() {
 export default function App() {
   const [active, setActive] = useState("AI Chat");
   const [health, setHealth] = useState<Health | null>(null);
-  const [model, setModel] = useState<ModelStatus | null>(null);
+  const [model, setModel] = useState<ModelStatus | null>(null);\n  const [selectedModel, setSelectedModel] = useState("");
   const [messages, setMessages] = useState<Message[]>([{ role:"assistant", content:"Welcome to JARMAR. Give me one goal and I will handle the permitted steps in one run." }]);
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
@@ -182,7 +182,7 @@ export default function App() {
   async function refreshStatus() {
     try {
       const [h,m] = await Promise.all([api<Health>("/api/health"),api<ModelStatus>("/api/models")]);
-      setHealth(h); setModel(m);
+      setHealth(h); setModel(m); setSelectedModel(current => current || m.default_model_id || m.providers?.[0]?.id || "");
     } catch { setHealth(null); setModel(null); }
   }
   useEffect(()=>{ void refreshStatus(); const id=window.setInterval(()=>void refreshStatus(),12000); return ()=>window.clearInterval(id); },[]);
@@ -190,13 +190,13 @@ export default function App() {
     const message=draft.trim(); if(!message || busy) return;
     setMessages(prev=>[...prev,{role:"user",content:message}]); setDraft(""); setBusy(true); setError("");
     try {
-      const data=await api<{reply:string}>("/api/chat",{method:"POST",body:JSON.stringify({message})});
+      const data=await api<{reply:string}>("/api/chat",{method:"POST",body:JSON.stringify({message,provider_id:selectedModel||undefined})});
       setMessages(prev=>[...prev,{role:"assistant",content:data.reply}]);
-    } catch(e) { setError(e instanceof Error?e.message:"Could not reach MODX backend."); }
+    } catch(e) { setError(e instanceof Error?e.message:"Could not reach JARMAR backend."); }
     finally { setBusy(false); }
   }
   const connectionLabel=health?"Backend connected":"Backend offline";
-  const modelLabel=useMemo(()=>model?.configured?(model.model||"Model configured"):"Model not configured",[model]);
+  const modelLabel=useMemo(()=>model?.providers?.find(p=>p.id===selectedModel)?.model || (model?.configured?"Model configured":"Model not configured"),[model,selectedModel]);
   const moduleInfo:Record<string,{desc:string;items:string[]}> = {
     "GitHub Agent":{desc:"Repository analysis and GitHub workflows are the next integration layer.",items:["Repository tree and code analysis","Branch-aware change proposals","Review before commits and pull requests"]},
     "PC Control":{desc:"Desktop automation will be added only with visible permission prompts.",items:["Screen understanding with user consent","Mouse and keyboard actions with approval","No hidden background control"]},
@@ -213,12 +213,12 @@ export default function App() {
     </aside>
     <main className="main">
       <header className="topbar"><div className="crumb">JARMAR <span>/</span> {active}</div><div className="top-actions"><div className={"connection "+(health?"online":"offline")}><span/>{connectionLabel}</div><button className="icon-btn" onClick={()=>setShowSettings(v=>!v)} title="Settings"><Settings2 size={18}/></button></div></header>
-      {showSettings&&<section className="settings-panel"><b>Connection settings</b><p>Backend URL: <code>{API}</code></p><p>Provider: {model?.provider||"Not available"}</p><p>Model: {modelLabel}</p><p className="muted">Configure credentials in your local .env file. MODX never displays your API key.</p></section>}
+      {showSettings&&<section className="settings-panel"><b>Connection settings</b><p>Backend URL: <code>{API}</code></p><p>Selected model: {modelLabel}</p><label className="model-select-label">AI model<select value={selectedModel} onChange={e=>setSelectedModel(e.target.value)}>{(model?.providers||[]).map(p=><option key={p.id} value={p.id}>{p.name} · {p.model}</option>)}</select></label><p className="muted">Configure credentials in your local .env file. MODX never displays your API key.</p></section>}
       {(active==="Coding Agent"||active==="Workspace")?<CodingWorkspace/>:active==="GitHub Agent"?<GitHubInspector/>:active==="AI Chat"?(
         <section className="chat-layout">
           <div className="chat-heading"><div><div className="eyebrow"><span className="pulse"/> YOUR AI WORKSPACE</div><h1>What are we building <em>today?</em></h1><p>One workspace for ideas, code, projects and automation.</p></div><div className="model-chip"><Bot size={15}/><span>{modelLabel}</span></div></div>
-          <div className="messages">{messages.map((m,i)=><div className={"message "+m.role} key={i}><div className="message-avatar">{m.role==="assistant"?<Sparkles size={16}/>:"Y"}</div><div className="message-body"><div className="message-name">{m.role==="assistant"?"JARMAR Assistant":"You"}</div><p>{m.content}</p></div></div>)}{busy&&<div className="message assistant"><div className="message-avatar"><Sparkles size={16}/></div><div className="message-body"><div className="message-name">MODX Assistant</div><p className="typing">Thinking<span>.</span><span>.</span><span>.</span></p></div></div>}{error&&<div className="error-note"><Activity size={15}/>{error}</div>}</div>
-          <div className="composer-wrap"><div className="composer"><textarea value={draft} onChange={e=>setDraft(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();void sendMessage();}}} placeholder="Ask MODX to help you build something..." rows={2}/><div className="composer-footer"><span>Enter to send · Shift + Enter for new line</span><button className="send-btn" onClick={()=>void sendMessage()} disabled={busy||!draft.trim()}><Send size={15}/> Send</button></div></div><div className="privacy-note"><ShieldCheck size={12}/> Provider requests go only to the endpoint you configure.</div></div>
+          <div className="messages">{messages.map((m,i)=><div className={"message "+m.role} key={i}><div className="message-avatar">{m.role==="assistant"?<Sparkles size={16}/>:"Y"}</div><div className="message-body"><div className="message-name">{m.role==="assistant"?"JARMAR Assistant":"You"}</div><p>{m.content}</p></div></div>)}{busy&&<div className="message assistant"><div className="message-avatar"><Sparkles size={16}/></div><div className="message-body"><div className="message-name">JARMAR Assistant</div><p className="typing">Thinking<span>.</span><span>.</span><span>.</span></p></div></div>}{error&&<div className="error-note"><Activity size={15}/>{error}</div>}</div>
+          <div className="composer-wrap"><div className="composer"><textarea value={draft} onChange={e=>setDraft(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();void sendMessage();}}} placeholder="Give JARMAR a goal or ask a question..." rows={2}/><div className="composer-footer"><span>Enter to send · Shift + Enter for new line</span><button className="send-btn" onClick={()=>void sendMessage()} disabled={busy||!draft.trim()}><Send size={15}/> Send</button></div></div><div className="privacy-note"><ShieldCheck size={12}/> Provider requests go only to the endpoint you configure.</div></div>
         </section>
       ):(
         <section className="module-page"><div className="module-icon"><Sparkles size={24}/></div><div className="eyebrow">MODX DEVELOPMENT ROADMAP</div><h1>{active}</h1><p>{moduleInfo[active]?.desc||"This MODX module is being prepared."}</p><div className="module-grid">{(moduleInfo[active]?.items||["Connected to the MODX AI core","Permission controls","Activity and progress logs"]).map((item,i)=><div key={i}><ShieldCheck/><b>{item}</b><small>{i===0?"Planned capability":"Designed with explicit user control"}</small></div>)}</div></section>
