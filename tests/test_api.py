@@ -116,3 +116,22 @@ def test_language_analyzer_discovery_endpoints():
     assert selected.status_code == 200
     assert [item["id"] for item in selected.json()["languages"]] == ["python", "rust"]
     assert invalid.status_code == 422
+
+
+def test_workspace_static_analysis_is_non_executing(tmp_path, monkeypatch):
+    monkeypatch.setenv("MODX_DATABASE_PATH", str(tmp_path / "analysis.sqlite3"))
+    project = tmp_path / "project"
+    project.mkdir()
+    (project / "good.py").write_text("def hello():\\n    return 'ok'\\n", encoding="utf-8")
+    (project / "warnings.py").write_text("def bad(value=[]):\\n    try:\\n        eval('1 + 1')\\n    except:\\n        pass\\n", encoding="utf-8")
+    (project / "broken.json").write_text("{bad json}", encoding="utf-8")
+    with TestClient(app) as client:
+        workspace = client.post("/api/workspaces", json={"path": str(project)}).json()
+        result = client.get(f"/api/workspaces/{workspace['id']}/analyze")
+    assert result.status_code == 200
+    data = result.json()
+    assert data["execution_performed"] is False
+    assert data["warnings"] >= 3
+    assert data["errors"] == 1
+    codes = {item["code"] for item in data["diagnostics"]}
+    assert {"PY-MUTABLE-DEFAULT", "PY-DYNAMIC-CODE", "PY-BARE-EXCEPT", "JSON-SYNTAX"} <= codes
