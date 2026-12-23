@@ -76,3 +76,30 @@ def test_language_server_discovery_endpoints():
     assert selected.status_code == 200
     assert [item["id"] for item in selected.json()["languages"]] == ["python", "rust"]
     assert invalid.status_code == 422
+
+
+def test_fixed_toolchain_version_probe_endpoint():
+    with TestClient(app) as client:
+        response = client.post("/api/languages/toolchains/probe", json={"language_ids": ["python"]})
+        invalid = client.post("/api/languages/toolchains/probe", json={"language_ids": ["not-a-language"]})
+    assert response.status_code == 200
+    result = response.json()["languages"][0]
+    assert result["id"] == "python"
+    assert result["status"] in {"ok", "nonzero_exit", "timeout", "launch_error"}
+    assert invalid.status_code == 422
+
+
+def test_toolchain_probe_uses_no_shell(monkeypatch):
+    from backend import toolchain_probe
+
+    calls = []
+    class Result:
+        returncode = 0
+        stdout = "Python 3.test"
+        stderr = ""
+    monkeypatch.setattr(toolchain_probe.shutil, "which", lambda name: "/safe/" + name)
+    monkeypatch.setattr(toolchain_probe.subprocess, "run", lambda *args, **kwargs: (calls.append((args, kwargs)) or Result()))
+    result = toolchain_probe.probe_toolchains(["python"])
+    assert result["languages"][0]["status"] == "ok"
+    assert calls[0][1]["shell"] is False
+    assert calls[0][0][0] == [toolchain_probe.sys.executable, "--version"]
