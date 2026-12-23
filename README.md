@@ -43,7 +43,7 @@ Open http://127.0.0.1:5173. Configure a provider in the local .env file. In Codi
 - Only explicitly registered folders can be browsed or edited.
 - The one-shot agent can read/search/create/update text files inside a registered folder; replacements get a local backup. Runs have a bounded timeout and can be stopped from the desktop UI; stopping does not automatically roll back earlier completed writes.
 - Static validation parses Python and JSON syntax but does not execute project code.
-- No arbitrary shell execution, package installation, file deletion, mouse/keyboard automation, screen capture or remote-control endpoint is enabled.
+- No arbitrary shell execution, package installation, file deletion, mouse/keyboard automation or remote-control endpoint is enabled. The PC Control panel supports only an explicit browser-mediated local screen preview; it does not upload or record the stream.
 - Android pairing requires authenticated, encrypted, expiring sessions before network access.
 - Review AI-generated code before saving it.
 
@@ -54,7 +54,7 @@ Open http://127.0.0.1:5173. Configure a provider in the local .env file. In Codi
 4. Editor preview and backup restore — implemented.
 5. GitHub repository analysis — public read-only inspection with branch selection implemented; private repos and write workflows pending.
 6. Diff preview and explicit apply — pending.
-7. Permission-gated PC automation — pending.
+7. Permission-gated PC automation — local user-triggered screen preview implemented; AI interpretation and input automation pending.
 8. Android app and secure device pairing — pending.
 9. Audited automation and release packaging — pending.
 10. Windows local start/stop launcher with readiness checks and logs — implemented.
