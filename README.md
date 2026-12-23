@@ -66,3 +66,8 @@ Open http://127.0.0.1:5173. Configure a provider in the local .env file. In Codi
 10. Windows local start/stop launcher with readiness checks and logs — implemented.
 
 JARMAR is under active development; this is not full Codex feature parity.
+
+
+### Static code analysis coverage
+
+JARMAR's built-in non-executing analyzer currently checks Python, JSON, HTML and CSS in registered workspaces. HTML checks conservative tag nesting; CSS checks balanced delimiters and terminated strings/comments. Findings are advisory only: JARMAR does not auto-edit files or execute project code. JavaScript, TypeScript and the other language profiles still require dedicated parsers/analyzers.
