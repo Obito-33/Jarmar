@@ -1,10 +1,10 @@
-"""SQLite persistence layer for MODX conversations and registered workspaces."""
+"""SQLite persistence layer for JARMAR conversations, workspaces and agent history."""
 from __future__ import annotations
 import json, os, sqlite3, uuid
 from pathlib import Path
 
 def _database_path() -> Path:
-    path = Path(os.getenv("MODX_DATABASE_PATH", "./data/modx.sqlite3")).expanduser()
+    path = Path(os.getenv("MODX_DATABASE_PATH", "./data/jarmar.sqlite3")).expanduser()
     path.parent.mkdir(parents=True, exist_ok=True)
     return path
 
