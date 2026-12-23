@@ -15,10 +15,10 @@ def test_catalogue_contains_requested_language_families():
 def test_detect_languages_from_extensions_and_manifests():
     result = detect_languages([
         "src/main.py", "web/App.tsx", "db/schema.sql", "README.md",
-        "Cargo.toml", "package.json", "tsconfig.json", "pubspec.yaml"
+        "Cargo.toml", "package.json", "tsconfig.json", "pubspec.yaml", "app.csproj", "desktop.dproj"
     ])
     ids = {item["id"] for item in result["detected"]}
-    assert {"python", "typescript", "sql", "rust", "javascript", "dart"} <= ids
+    assert {"python", "typescript", "sql", "rust", "javascript", "dart", "csharp", "delphi-pascal"} <= ids
     assert result["unknown_extensions"] == [".md"]
 
 
