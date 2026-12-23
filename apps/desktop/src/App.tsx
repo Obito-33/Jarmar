@@ -17,6 +17,7 @@ const nav = [
   { label: "Workspace", icon: FolderKanban },
   { label: "AI Chat", icon: MessageSquare },
   { label: "Coding Agent", icon: Code2 },
+  { label: "Languages", icon: Code2 },
   { label: "GitHub Agent", icon: Github },
   { label: "PC Control", icon: Laptop },
   { label: "Android Agent", icon: Smartphone },
@@ -307,6 +308,43 @@ function PCControl() {
   </section>;
 }
 
+
+type LanguageInfo = {id:string;name:string;category:string;extensions:string[];toolchains:string[];paradigms:string[]};
+type ToolchainInfo = {id:string;name:string;available:string[];missing:string[];ready:boolean;status:string};
+function LanguageIntelligence() {
+  const [languages,setLanguages]=useState<LanguageInfo[]>([]);
+  const [toolchains,setToolchains]=useState<ToolchainInfo[]>([]);
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState("");
+  const [filter,setFilter]=useState("");
+  async function refresh() {
+    setBusy(true);setError("");
+    try {
+      const [catalogue,checks]=await Promise.all([
+        api<{languages:LanguageInfo[]}>("/api/languages"),
+        api<{languages:ToolchainInfo[]}>("/api/languages/toolchains")
+      ]);
+      setLanguages(catalogue.languages);setToolchains(checks.languages);
+    } catch(e) {setError(e instanceof Error?e.message:"Could not load language intelligence.");}
+    finally {setBusy(false);}
+  }
+  useEffect(()=>{void refresh();},[]);
+  const filtered=languages.filter(item=>(item.name+" "+item.category+" "+item.id).toLowerCase().includes(filter.toLowerCase()));
+  const readyCount=toolchains.filter(item=>item.ready).length;
+  return <section className="coding-layout">
+    <div className="coding-heading"><div><div className="eyebrow">MASTER PROGRAMMING KNOWLEDGE</div><h1>Language <em>Intelligence.</em></h1><p>26 language profiles, project detection hints and local tool availability.</p></div><button onClick={()=>void refresh()} disabled={busy}><RefreshCw size={15}/>{busy?"Checking...":"Refresh checks"}</button></div>
+    <div className="repo-stats"><div><b>{languages.length}</b><small>Language profiles</small></div><div><b>{readyCount}/26</b><small>At least one tool found</small></div><div><b>Basic → Advanced</b><small>Learning target</small></div><div><b>PATH lookup</b><small>Safe tool check</small></div></div>
+    <div className="project-register"><input value={filter} onChange={e=>setFilter(e.target.value)} placeholder="Search a programming language..."/></div>
+    {error&&<div className="workspace-notice"><AlertCircle size={14}/>{error}</div>}
+    <div className="module-grid">{filtered.map(item=>{
+      const status=toolchains.find(x=>x.id===item.id);
+      return <div key={item.id}><b>{item.name}</b><small>{item.category} · {item.paradigms.join(", ")}</small><small>Files: {item.extensions.join(" ")}</small><small>Tools found: {status?.available.join(", ")||"None detected"}</small><small>Missing tools: {status?.missing.join(", ")||"—"}</small><span className={status?.ready?"secure-pill":"workspace-footnote"}>{status?.ready?"Tool available":"Toolchain not detected"}</span></div>;
+    })}</div>
+    <p className="workspace-footnote"><ShieldCheck size={13}/> Tool checks only search PATH. JARMAR does not execute compilers, install packages or claim a language is fully mastered. Actual coding depth depends on the selected AI model, project documentation and available tools.</p>
+  </section>;
+}
+
+
 export default function App() {
   const [active, setActive] = useState("AI Chat");
   const [health, setHealth] = useState<Health | null>(null);
@@ -353,7 +391,7 @@ export default function App() {
     <main className="main">
       <header className="topbar"><div className="crumb">JARMAR <span>/</span> {active}</div><div className="top-actions"><div className={"connection "+(health?"online":"offline")}><span/>{connectionLabel}</div><button className="icon-btn" onClick={()=>setShowSettings(v=>!v)} title="Settings"><Settings2 size={18}/></button></div></header>
       {showSettings&&<section className="settings-panel"><b>Connection settings</b><p>Backend URL: <code>{API}</code></p><p>Selected model: {modelLabel}</p><label className="model-select-label">AI model<select value={selectedModel} onChange={e=>setSelectedModel(e.target.value)}>{(model?.providers||[]).map(p=><option key={p.id} value={p.id}>{p.name} · {p.model}</option>)}</select></label><p className="muted">Configure credentials in your local .env file. JARMAR never displays your API key.</p></section>}
-      {(active==="Coding Agent"||active==="Workspace")?<CodingWorkspace selectedModel={selectedModel}/>:active==="GitHub Agent"?<GitHubInspector/>:active==="AI Chat"?(
+      {(active==="Coding Agent"||active==="Workspace")?<CodingWorkspace selectedModel={selectedModel}/>:active==="Languages"?<LanguageIntelligence/>:active==="GitHub Agent"?<GitHubInspector/>:active==="AI Chat"?(
         <section className="chat-layout">
           <div className="chat-heading"><div><div className="eyebrow"><span className="pulse"/> YOUR AI WORKSPACE</div><h1>What are we building <em>today?</em></h1><p>One workspace for ideas, code, projects and automation.</p></div><div className="model-chip"><Bot size={15}/><span>{modelLabel}</span></div></div>
           <div className="messages">{messages.map((m,i)=><div className={"message "+m.role} key={i}><div className="message-avatar">{m.role==="assistant"?<Sparkles size={16}/>:"Y"}</div><div className="message-body"><div className="message-name">{m.role==="assistant"?"JARMAR Assistant":"You"}</div><p>{m.content}</p></div></div>)}{busy&&<div className="message assistant"><div className="message-avatar"><Sparkles size={16}/></div><div className="message-body"><div className="message-name">JARMAR Assistant</div><p className="typing">Thinking<span>.</span><span>.</span><span>.</span></p></div></div>}{error&&<div className="error-note"><Activity size={15}/>{error}</div>}</div>
