@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field
 from backend.ai.router import AIProviderError, chat_completion, get_model_status
 from backend.agent import run_task, validate_project
 from backend.analyzers import discover_analyzers
+from backend.static_analysis import analyze_project
 from backend.database import init_db, list_agent_runs, list_workspaces, save_agent_run, save_conversation
 from backend.github import GitHubInspectionError, inspect_public_repository, list_public_branches
 from backend.languages import check_toolchains, detect_languages, get_language, list_languages
@@ -247,6 +248,14 @@ async def github_analyze(request: GitHubRequest) -> dict[str, object]:
     try:
         return await inspect_public_repository(request.repository, request.branch)
     except GitHubInspectionError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.get("/api/workspaces/{workspace_id}/analyze")
+def analyze_workspace(workspace_id: str) -> dict[str, object]:
+    try:
+        return analyze_project(workspace_id)
+    except WorkspaceError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
