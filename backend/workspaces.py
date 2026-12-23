@@ -6,7 +6,10 @@ resolved and checked against its registered root to prevent traversal/symlink es
 from __future__ import annotations
 
 import os
+import re
+import shutil
 from pathlib import Path
+from datetime import datetime, timezone
 
 from backend.database import add_workspace, get_workspace, list_workspaces
 
@@ -100,6 +103,59 @@ def read_file(workspace_id: str, relative_path: str) -> dict[str, str]:
     except OSError as exc:
         raise WorkspaceError("Could not read this file.") from exc
     return {"workspace_id": item["id"], "path": target.relative_to(root).as_posix(), "content": content}
+
+
+
+
+def list_backups(workspace_id: str, relative_path: str) -> list[dict[str, str]]:
+    _, root, target = _target(workspace_id, relative_path)
+    if not relative_path or not target.is_file():
+        raise WorkspaceError("Open an existing file to view its backups.")
+    backup_dir = root / ".jarmar-backups"
+    if not backup_dir.exists():
+        return []
+    if backup_dir.is_symlink() or not backup_dir.is_dir():
+        raise WorkspaceError("Backup folder is not safe to access.")
+    suffix = f"-{target.name}.bak"
+    results: list[dict[str, str]] = []
+    for item in backup_dir.iterdir():
+        if not item.is_file() or item.is_symlink() or not item.name.endswith(suffix):
+            continue
+        if not re.fullmatch(r"\\d{8}T\\d{12}Z-" + re.escape(target.name) + r"\\.bak", item.name):
+            continue
+        try:
+            item.resolve(strict=True).relative_to(backup_dir.resolve(strict=True))
+        except (OSError, ValueError):
+            continue
+        results.append({"id": item.name, "created_at": item.name[:16]})
+    return sorted(results, key=lambda item: item["id"], reverse=True)[:30]
+
+
+def restore_backup(workspace_id: str, relative_path: str, backup_id: str) -> dict[str, str]:
+    _, root, target = _target(workspace_id, relative_path)
+    if not relative_path or target == root or not target.parent.is_dir():
+        raise WorkspaceError("Select a valid file in the registered workspace.")
+    if not re.fullmatch(r"\\d{8}T\\d{12}Z-" + re.escape(target.name) + r"\\.bak", backup_id):
+        raise WorkspaceError("Invalid backup identifier.")
+    backup_dir = root / ".jarmar-backups"
+    backup = backup_dir / backup_id
+    try:
+        backup_dir.resolve(strict=True).relative_to(root)
+        backup.resolve(strict=True).relative_to(backup_dir.resolve(strict=True))
+    except (OSError, ValueError) as exc:
+        raise WorkspaceError("Backup not found or outside the backup folder.") from exc
+    if backup.is_symlink() or not backup.is_file() or backup.stat().st_size > MAX_FILE_BYTES:
+        raise WorkspaceError("Backup is not a supported text file.")
+    try:
+        restored = backup.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as exc:
+        raise WorkspaceError("Backup is not readable UTF-8 text.") from exc
+    if target.exists():
+        stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+        backup_dir.mkdir(exist_ok=True)
+        shutil.copy2(target, backup_dir / f"{stamp}-{target.name}.bak")
+    target.write_text(restored, encoding="utf-8")
+    return {"path": target.relative_to(root).as_posix(), "restored": "true"}
 
 
 def write_file(workspace_id: str, relative_path: str, content: str) -> dict[str, str]:
