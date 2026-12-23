@@ -122,8 +122,8 @@ def test_workspace_static_analysis_is_non_executing(tmp_path, monkeypatch):
     monkeypatch.setenv("MODX_DATABASE_PATH", str(tmp_path / "analysis.sqlite3"))
     project = tmp_path / "project"
     project.mkdir()
-    (project / "good.py").write_text("def hello():\\n    return 'ok'\\n", encoding="utf-8")
-    (project / "warnings.py").write_text("def bad(value=[]):\\n    try:\\n        eval('1 + 1')\\n    except:\\n        pass\\n", encoding="utf-8")
+    (project / "good.py").write_text("def hello():\n    return 'ok'\n", encoding="utf-8")
+    (project / "warnings.py").write_text("def bad(value=[]):\n    try:\n        eval('1 + 1')\n    except:\n        pass\n", encoding="utf-8")
     (project / "broken.json").write_text("{bad json}", encoding="utf-8")
     with TestClient(app) as client:
         workspace = client.post("/api/workspaces", json={"path": str(project)}).json()
