@@ -15,6 +15,7 @@ from backend.agent import run_task, validate_project
 from backend.database import init_db, list_agent_runs, list_workspaces, save_agent_run, save_conversation
 from backend.github import GitHubInspectionError, inspect_public_repository, list_public_branches
 from backend.languages import check_toolchains, detect_languages, get_language, list_languages
+from backend.language_servers import discover_language_servers
 from backend.workspaces import WorkspaceError, list_backups, list_files, read_file, register, restore_backup, write_file
 
 
@@ -103,6 +104,20 @@ def language_toolchains() -> dict[str, object]:
 def language_toolchains_check(request: LanguageToolchainRequest) -> dict[str, object]:
     try:
         return check_toolchains(request.language_ids or None)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.get("/api/languages/servers")
+def language_servers() -> dict[str, object]:
+    """Discover common LSP executables on PATH without launching them."""
+    return discover_language_servers()
+
+
+@app.post("/api/languages/servers/check")
+def language_servers_check(request: LanguageToolchainRequest) -> dict[str, object]:
+    try:
+        return discover_language_servers(request.language_ids or None)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
