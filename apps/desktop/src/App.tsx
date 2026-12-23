@@ -312,13 +312,22 @@ function PCControl() {
 type LanguageInfo = {id:string;name:string;category:string;extensions:string[];toolchains:string[];paradigms:string[];learning_path:Record<string,string[]>};
 type ToolchainInfo = {id:string;name:string;available:string[];missing:string[];ready:boolean;status:string};
 type LanguageServerInfo = {id:string;available_servers:string[];candidates:string[];status:string;note:string};
+type ToolchainProbeInfo = {id:string;name:string;executable:string;available:boolean;version:string|null;status:string;detail:string|null};
 function LanguageIntelligence() {
   const [languages,setLanguages]=useState<LanguageInfo[]>([]);
   const [toolchains,setToolchains]=useState<ToolchainInfo[]>([]);
   const [languageServers,setLanguageServers]=useState<LanguageServerInfo[]>([]);
+  const [probes,setProbes]=useState<ToolchainProbeInfo[]>([]);
+  const [probing,setProbing]=useState(false);
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState("");
   const [filter,setFilter]=useState("");
+  async function probeVersions() {
+    setProbing(true);setError(\"\");
+    try { const result=await api<{languages:ToolchainProbeInfo[]}>(\"/api/languages/toolchains/probe\",{method:\"POST\",body:JSON.stringify({})}); setProbes(result.languages); }
+    catch(e) {setError(e instanceof Error?e.message:\"Version probes failed.\");}
+    finally {setProbing(false);}
+  }
   async function refresh() {
     setBusy(true);setError("");
     try {
@@ -335,14 +344,14 @@ function LanguageIntelligence() {
   const filtered=languages.filter(item=>(item.name+" "+item.category+" "+item.id).toLowerCase().includes(filter.toLowerCase()));
   const readyCount=toolchains.filter(item=>item.ready).length;
   return <section className="coding-layout">
-    <div className="coding-heading"><div><div className="eyebrow">MASTER PROGRAMMING KNOWLEDGE</div><h1>Language <em>Intelligence.</em></h1><p>26 language profiles, project detection hints, toolchains and LSP server discovery.</p></div><button onClick={()=>void refresh()} disabled={busy}><RefreshCw size={15}/>{busy?"Checking...":"Refresh checks"}</button></div>
+    <div className="coding-heading"><div><div className="eyebrow">MASTER PROGRAMMING KNOWLEDGE</div><h1>Language <em>Intelligence.</em></h1><p>26 language profiles, project detection hints, toolchains and LSP server discovery.</p></div><div className="coding-actions"><button onClick={()=>void refresh()} disabled={busy}><RefreshCw size={15}/>{busy?"Checking...":"Refresh checks"}</button><button onClick={()=>void probeVersions()} disabled={probing}><Terminal size={15}/>{probing?"Probing...":"Probe versions"}</button></div></div>
     <div className="repo-stats"><div><b>{languages.length}</b><small>Language profiles</small></div><div><b>{readyCount}/26</b><small>At least one tool found</small></div><div><b>Basic → Advanced</b><small>Learning target</small></div><div><b>PATH lookup</b><small>Safe tool check</small></div></div>
     <div className="project-register"><input value={filter} onChange={e=>setFilter(e.target.value)} placeholder="Search a programming language..."/></div>
     {error&&<div className="workspace-notice"><AlertCircle size={14}/>{error}</div>}
     <div className="module-grid">{filtered.map(item=>{
       const status=toolchains.find(x=>x.id===item.id);
       const server=languageServers.find(x=>x.id===item.id);
-      return <div key={item.id}><b>{item.name}</b><small>{item.category} · {item.paradigms.join(", ")}</small><small>Files: {item.extensions.join(" ")}</small><small>Tools found: {status?.available.join(", ")||"None detected"}</small><small>Missing tools: {status?.missing.join(", ")||"—"}</small><span className={status?.ready?"secure-pill":"workspace-footnote"}>{status?.ready?"Tool available":"Toolchain not detected"}</span><small>LSP server: {server?.available_servers.join(", ")||"Not detected"}</small><small>Server candidates: {server?.candidates.join(", ")||"—"}</small><details><summary>Beginner → Expert roadmap</summary>{Object.entries(item.learning_path||{}).map(([level,topics])=><div key={level}><b>{level}</b><small>{topics.join(" · ")}</small></div>)}</details></div>;
+      return <div key={item.id}><b>{item.name}</b><small>{item.category} · {item.paradigms.join(", ")}</small><small>Files: {item.extensions.join(" ")}</small><small>Tools found: {status?.available.join(", ")||"None detected"}</small><small>Missing tools: {status?.missing.join(", ")||"—"}</small><span className={status?.ready?"secure-pill":"workspace-footnote"}>{status?.ready?"Tool available":"Toolchain not detected"}</span><small>LSP server: {server?.available_servers.join(", ")||"Not detected"}</small><small>Server candidates: {server?.candidates.join(", ")||"—"}</small>{probes.filter(p=>p.id===item.id).map(p=><small key={p.id}>Version probe: {p.status}{p.version?` · ${p.version}`:""}{p.detail?` · ${p.detail}`:""}</small>)}<details><summary>Beginner → Expert roadmap</summary>{Object.entries(item.learning_path||{}).map(([level,topics])=><div key={level}><b>{level}</b><small>{topics.join(" · ")}</small></div>)}</details></div>;
     })}</div>
     <p className="workspace-footnote"><ShieldCheck size={13}/> Tool checks only search PATH. JARMAR does not execute compilers, install packages or claim a language is fully mastered. Actual coding depth depends on the selected AI model, project documentation and available tools.</p>
   </section>;
