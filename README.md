@@ -10,7 +10,7 @@ JARMAR is a localhost-first personal AI workspace combining authorized AI provid
 - Multiple OpenAI-compatible model profiles with credentials kept in local environment variables.
 - One-shot agent runner with bounded inspect/search/read/write steps, persistent run history, user cancellation, a 180-second desktop default timeout (API-configurable from 10–600 seconds), and timestamped backups before replacements.
 - Public GitHub repository metadata, branch listing/selection, tree and README inspection (read-only).
-- Non-executing static validation of Python and JSON files in a registered workspace; it reports syntax errors without running project code.
+- Non-executing static checks for Python, JSON, HTML, CSS, JavaScript and TypeScript files in registered workspaces.
 - Editor change preview, per-file backup history and explicit restore; restoring a version first preserves the current file as another backup.
 
 ## Programming language intelligence
@@ -48,7 +48,7 @@ Open http://127.0.0.1:5173. Configure a provider in the local .env file. In Codi
 - API binds to loopback only.
 - Only explicitly registered folders can be browsed or edited.
 - The one-shot agent can read/search/create/update text files inside a registered folder; replacements get a local backup. Runs have a bounded timeout and can be stopped from the desktop UI; stopping does not automatically roll back earlier completed writes.
-- Static validation parses Python and JSON syntax but does not execute project code.
+- Static analysis checks Python syntax and selected patterns, JSON syntax, conservative HTML tag nesting, CSS structure, and JavaScript/TypeScript delimiters, strings and comments. It never executes project code.
 - No arbitrary shell execution, package installation, file deletion, mouse/keyboard automation or remote-control endpoint is enabled. The PC Control panel supports only an explicit browser-mediated local screen preview; it does not upload or record the stream.
 - Android pairing requires authenticated, encrypted, expiring sessions before network access.
 - Review AI-generated code before saving it.
@@ -56,7 +56,7 @@ Open http://127.0.0.1:5173. Configure a provider in the local .env file. In Codi
 ## Roadmap
 1. Core backend, chat, persistence and desktop dashboard — foundation implemented.
 2. Local project explorer and editor — foundation implemented.
-3. Non-executing Python/JSON static validation — implemented.
+3. Non-executing Python/JSON/HTML/CSS/JavaScript/TypeScript static checks — implemented (JS/TS lexical checks only).
 4. Editor preview and backup restore — implemented.
 5. GitHub repository analysis — public read-only inspection with branch selection implemented; private repos and write workflows pending.
 6. Diff preview and explicit apply — pending.
@@ -70,4 +70,4 @@ JARMAR is under active development; this is not full Codex feature parity.
 
 ### Static code analysis coverage
 
-JARMAR's built-in non-executing analyzer currently checks Python, JSON, HTML and CSS in registered workspaces. HTML checks conservative tag nesting; CSS checks balanced delimiters and terminated strings/comments. Findings are advisory only: JARMAR does not auto-edit files or execute project code. JavaScript, TypeScript and the other language profiles still require dedicated parsers/analyzers.
+JARMAR's built-in non-executing analyzer currently checks Python, JSON, HTML, CSS, JavaScript and TypeScript in registered workspaces. HTML checks conservative tag nesting; CSS checks balanced delimiters and terminated strings/comments. Findings are advisory only: JARMAR does not auto-edit files or execute project code. JavaScript/TypeScript checks are conservative lexical checks for delimiters, strings and comments, not full language parsers; the other language profiles still require dedicated parsers/analyzers.
