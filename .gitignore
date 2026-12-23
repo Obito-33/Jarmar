@@ -31,3 +31,6 @@ node_modules/
 dist/
 build/
 .gradle/
+
+# JARMAR local launcher runtime
+.jarmar-runtime/
