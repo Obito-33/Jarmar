@@ -323,9 +323,9 @@ function LanguageIntelligence() {
   const [error,setError]=useState("");
   const [filter,setFilter]=useState("");
   async function probeVersions() {
-    setProbing(true);setError(\"\");
-    try { const result=await api<{languages:ToolchainProbeInfo[]}>(\"/api/languages/toolchains/probe\",{method:\"POST\",body:JSON.stringify({})}); setProbes(result.languages); }
-    catch(e) {setError(e instanceof Error?e.message:\"Version probes failed.\");}
+    setProbing(true);setError("");
+    try { const result=await api<{languages:ToolchainProbeInfo[]}>("/api/languages/toolchains/probe",{method:"POST",body:JSON.stringify({})}); setProbes(result.languages); }
+    catch(e) {setError(e instanceof Error?e.message:"Version probes failed.");}
     finally {setProbing(false);}
   }
   async function refresh() {
@@ -353,7 +353,7 @@ function LanguageIntelligence() {
       const server=languageServers.find(x=>x.id===item.id);
       return <div key={item.id}><b>{item.name}</b><small>{item.category} · {item.paradigms.join(", ")}</small><small>Files: {item.extensions.join(" ")}</small><small>Tools found: {status?.available.join(", ")||"None detected"}</small><small>Missing tools: {status?.missing.join(", ")||"—"}</small><span className={status?.ready?"secure-pill":"workspace-footnote"}>{status?.ready?"Tool available":"Toolchain not detected"}</span><small>LSP server: {server?.available_servers.join(", ")||"Not detected"}</small><small>Server candidates: {server?.candidates.join(", ")||"—"}</small>{probes.filter(p=>p.id===item.id).map(p=><small key={p.id}>Version probe: {p.status}{p.version?` · ${p.version}`:""}{p.detail?` · ${p.detail}`:""}</small>)}<details><summary>Beginner → Expert roadmap</summary>{Object.entries(item.learning_path||{}).map(([level,topics])=><div key={level}><b>{level}</b><small>{topics.join(" · ")}</small></div>)}</details></div>;
     })}</div>
-    <p className="workspace-footnote"><ShieldCheck size={13}/> Tool checks only search PATH. JARMAR does not execute compilers, install packages or claim a language is fully mastered. Actual coding depth depends on the selected AI model, project documentation and available tools.</p>
+    <p className="workspace-footnote"><ShieldCheck size={13}/> Discovery checks search PATH; version probes run fixed version commands only. JARMAR does not execute project code or install packages. Actual coding depth depends on the selected AI model, project documentation and available tools.</p>
   </section>;
 }
 
