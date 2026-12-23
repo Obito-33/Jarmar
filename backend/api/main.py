@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field
 from backend.ai.router import AIProviderError, chat_completion, get_model_status
 from backend.agent import run_task, validate_project
 from backend.database import init_db, list_agent_runs, list_workspaces, save_agent_run, save_conversation
-from backend.github import GitHubInspectionError, inspect_public_repository, list_public_branches
+from backend.github import GitHubInspectionError, inspect_public_repository, list_public_branches\nfrom backend.languages import detect_languages, get_language, list_languages
 from backend.workspaces import WorkspaceError, list_backups, list_files, read_file, register, restore_backup, write_file
 
 
