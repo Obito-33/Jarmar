@@ -7,7 +7,7 @@ JARMAR is a localhost-first personal AI workspace combining an authorized AI pro
 - React/Vite desktop dashboard.
 - Local workspace registration, file explorer, UTF-8 editor and save.
 - Path traversal and symlink-escape protection.
-- API credentials remain in local environment variables and are never returned to the UI.
+- API credentials remain in local environment variables and are never returned to the UI.\n- One-shot agent runner: one goal triggers bounded inspect/search/read/write steps and returns a completion report; existing files receive timestamped backups.
 
 ## Requirements
 - Python 3.11+
