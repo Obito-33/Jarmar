@@ -309,7 +309,7 @@ function PCControl() {
 }
 
 
-type LanguageInfo = {id:string;name:string;category:string;extensions:string[];toolchains:string[];paradigms:string[]};
+type LanguageInfo = {id:string;name:string;category:string;extensions:string[];toolchains:string[];paradigms:string[];learning_path:Record<string,string[]>};
 type ToolchainInfo = {id:string;name:string;available:string[];missing:string[];ready:boolean;status:string};
 function LanguageIntelligence() {
   const [languages,setLanguages]=useState<LanguageInfo[]>([]);
@@ -338,7 +338,7 @@ function LanguageIntelligence() {
     {error&&<div className="workspace-notice"><AlertCircle size={14}/>{error}</div>}
     <div className="module-grid">{filtered.map(item=>{
       const status=toolchains.find(x=>x.id===item.id);
-      return <div key={item.id}><b>{item.name}</b><small>{item.category} · {item.paradigms.join(", ")}</small><small>Files: {item.extensions.join(" ")}</small><small>Tools found: {status?.available.join(", ")||"None detected"}</small><small>Missing tools: {status?.missing.join(", ")||"—"}</small><span className={status?.ready?"secure-pill":"workspace-footnote"}>{status?.ready?"Tool available":"Toolchain not detected"}</span></div>;
+      return <div key={item.id}><b>{item.name}</b><small>{item.category} · {item.paradigms.join(", ")}</small><small>Files: {item.extensions.join(" ")}</small><small>Tools found: {status?.available.join(", ")||"None detected"}</small><small>Missing tools: {status?.missing.join(", ")||"—"}</small><span className={status?.ready?"secure-pill":"workspace-footnote"}>{status?.ready?"Tool available":"Toolchain not detected"}</span><details><summary>Beginner → Expert roadmap</summary>{Object.entries(item.learning_path||{}).map(([level,topics])=><div key={level}><b>{level}</b><small>{topics.join(" · ")}</small></div>)}</details></div>;
     })}</div>
     <p className="workspace-footnote"><ShieldCheck size={13}/> Tool checks only search PATH. JARMAR does not execute compilers, install packages or claim a language is fully mastered. Actual coding depth depends on the selected AI model, project documentation and available tools.</p>
   </section>;
