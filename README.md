@@ -8,7 +8,7 @@ JARMAR is a localhost-first personal AI workspace combining authorized AI provid
 - Local workspace registration, file explorer, UTF-8 editor and save.
 - Path traversal and symlink-escape protection.
 - Multiple OpenAI-compatible model profiles with credentials kept in local environment variables.
-- One-shot agent runner with bounded inspect/search/read/write steps, persistent run history and timestamped backups before replacements.
+- One-shot agent runner with bounded inspect/search/read/write steps, persistent run history, user cancellation, a 180-second desktop default timeout (API-configurable from 10–600 seconds), and timestamped backups before replacements.
 - Public GitHub repository metadata, branch listing/selection, tree and README inspection (read-only).
 - Non-executing static validation of Python and JSON files in a registered workspace; it reports syntax errors without running project code.
 - Editor change preview, per-file backup history and explicit restore; restoring a version first preserves the current file as another backup.
@@ -38,7 +38,7 @@ Open http://127.0.0.1:5173. Configure a provider in the local .env file. In Codi
 ## Security
 - API binds to loopback only.
 - Only explicitly registered folders can be browsed or edited.
-- The one-shot agent can read/search/create/update text files inside a registered folder; replacements get a local backup.
+- The one-shot agent can read/search/create/update text files inside a registered folder; replacements get a local backup. Runs have a bounded timeout and can be stopped from the desktop UI; stopping does not automatically roll back earlier completed writes.
 - Static validation parses Python and JSON syntax but does not execute project code.
 - No arbitrary shell execution, package installation, file deletion, mouse/keyboard automation, screen capture or remote-control endpoint is enabled.
 - Android pairing requires authenticated, encrypted, expiring sessions before network access.
