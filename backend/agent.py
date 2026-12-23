@@ -10,7 +10,7 @@ from typing import Any
 
 from backend.ai.router import AIProviderError, agent_completion
 from backend.github import GitHubInspectionError, inspect_public_repository
-from backend.workspaces import (
+from backend.languages import list_languages\nfrom backend.workspaces import (
     IGNORED_NAMES, MAX_FILE_BYTES, WorkspaceError, _root,
     list_files, read_file, write_file,
 )
