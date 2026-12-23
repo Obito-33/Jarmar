@@ -9,7 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 from backend.ai.router import AIProviderError, chat_completion, get_model_status
-from backend.agent import run_task
+from backend.agent import run_task, validate_project
 from backend.database import init_db, list_agent_runs, list_workspaces, save_agent_run, save_conversation
 from backend.github import GitHubInspectionError, inspect_public_repository
 from backend.workspaces import WorkspaceError, list_files, read_file, register, write_file
@@ -109,6 +109,14 @@ async def github_analyze(request: GitHubRequest) -> dict[str, object]:
     try:
         return await inspect_public_repository(request.repository)
     except GitHubInspectionError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.get("/api/workspaces/{workspace_id}/validate")
+def validate_workspace(workspace_id: str) -> dict[str, object]:
+    try:
+        return validate_project(workspace_id)
+    except WorkspaceError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
