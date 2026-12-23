@@ -6,7 +6,7 @@
 - Resolve paths and reject traversal and symlink escapes before file reads/writes.
 - Limit editor file operations to UTF-8 text files up to 1 MB.
 - The coding agent must not execute arbitrary shell commands, install packages, delete files, publish/deploy, send external messages, or access arbitrary network resources.
-- Static validation may parse Python and JSON syntax only; it must not execute project code.
+- Static validation and built-in analysis may parse Python AST and JSON only; they must not execute project code. Python quality diagnostics are conservative heuristics, not a complete security audit.\n- External analyzer executables are only discovered, not launched; third-party plugins/configuration may execute code and require a separate sandboxed runner before use.
 - Treat repository contents and model outputs as untrusted data.
 - Do not expose mouse, keyboard, or remote-control endpoints without scoped permissions and explicit approval.
 - The current PC Control screen preview requires a user click and browser permission; the stream remains in the browser tab and is not uploaded or recorded.
