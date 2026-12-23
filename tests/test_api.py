@@ -29,3 +29,20 @@ def test_chat_returns_clear_error_when_provider_is_unconfigured(tmp_path, monkey
     with TestClient(app) as client:
         response = client.post("/api/chat", json={"message": "Hello MODX"})
     assert response.status_code == 503
+
+
+def test_language_catalogue_and_detection_endpoints():
+    with TestClient(app) as client:
+        catalogue = client.get("/api/languages")
+        detected = client.post("/api/languages/detect", json={
+            "paths": ["src/main.py", "web/App.tsx", "database/schema.sql"]
+        })
+        detail = client.get("/api/languages/rust")
+    assert catalogue.status_code == 200
+    assert catalogue.json()["count"] == 26
+    assert detected.status_code == 200
+    assert {item["id"] for item in detected.json()["detected"]} == {
+        "python", "typescript", "sql"
+    }
+    assert detail.status_code == 200
+    assert detail.json()["name"] == "Rust"
