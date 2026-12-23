@@ -180,13 +180,13 @@ def test_workspace_static_analysis_checks_javascript_and_typescript(tmp_path, mo
     project = tmp_path / "script-project"
     project.mkdir()
     (project / "good.ts").write_text(
-        'const message = "brace } in string"; // } ignored\\n'
-        'export function greet(name: string) { return `hello ${name}`; }\\n',
+        'const message = "brace } in string"; // } ignored\n'
+        'export function greet(name: string) { return `hello ${name}`; }\n',
         encoding="utf-8",
     )
     (project / "broken.jsx").write_text(
-        'function App() { return <div>broken</div>; // comment\\n'
-        'const value = "unfinished;\\n',
+        'function App() { return <div>broken</div>; // comment\n'
+        'const value = "unfinished;\n',
         encoding="utf-8",
     )
     with TestClient(app) as client:
@@ -206,7 +206,7 @@ def test_javascript_scanner_ignores_delimiters_inside_comments_and_strings():
     from backend.script_static_analysis import analyze_javascript
 
     findings = analyze_javascript(
-        'const text = " } ] ) "; /* } ] ) */ function run() { return `ok`; } // }\\n',
+        'const text = " } ] ) "; /* } ] ) */ function run() { return `ok`; } // }\n',
         "app.js",
     )
     assert findings == []
