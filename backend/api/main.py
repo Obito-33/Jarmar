@@ -1,79 +1,69 @@
-"""MODX v0.1 FastAPI application."""
+"""MODX local-first FastAPI application."""
 from __future__ import annotations
-
 from contextlib import asynccontextmanager
 from typing import AsyncIterator
-
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
-
 from backend.ai.router import AIProviderError, chat_completion, get_model_status
-from backend.database import init_db, save_conversation
-
+from backend.database import init_db, save_conversation, list_workspaces
+from backend.workspaces import WorkspaceError, list_files, read_file, register, write_file
 
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     init_db()
     yield
 
-
-app = FastAPI(
-    title="MODX Local Agent API",
-    version="0.1.0",
-    description="Local-first API foundation for the MODX personal AI workspace.",
-    lifespan=lifespan,
-)
-
-
-# Allow only the local Vite development origin. The API itself must remain loopback-only.
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["http://127.0.0.1:5173", "http://localhost:5173"],
-    allow_credentials=False,
-    allow_methods=["GET", "POST"],
-    allow_headers=["Content-Type"],
-)
-
+app = FastAPI(title="MODX Local Agent API", version="0.2.0",
+              description="Local-first personal AI workspace API.", lifespan=lifespan)
+app.add_middleware(CORSMiddleware, allow_origins=["http://127.0.0.1:5173","http://localhost:5173"],
+                   allow_credentials=False, allow_methods=["GET","POST","PUT"], allow_headers=["Content-Type"])
 
 class ChatRequest(BaseModel):
     message: str = Field(min_length=1, max_length=20000)
     conversation_id: str | None = Field(default=None, max_length=100)
-
-
-class ChatResponse(BaseModel):
-    conversation_id: str
-    reply: str
-    model: str
-
+class WorkspaceRequest(BaseModel):
+    name: str | None = Field(default=None, max_length=80)
+    path: str = Field(min_length=1, max_length=2000)
+class FileWriteRequest(BaseModel):
+    content: str = Field(max_length=1_000_000)
 
 @app.get("/api/health")
-def health() -> dict[str, str]:
-    return {"status": "ok", "app": "MODX", "version": "0.1.0"}
-
-
+def health() -> dict[str,str]:
+    return {"status":"ok","app":"MODX","version":"0.2.0"}
 @app.get("/api/models")
-def models() -> dict[str, object]:
+def models() -> dict[str,object]:
     return get_model_status()
-
-
-@app.post("/api/chat", response_model=ChatResponse)
-async def chat(request: ChatRequest) -> ChatResponse:
-    try:
-        result = await chat_completion(request.message)
-    except AIProviderError as exc:
-        raise HTTPException(status_code=503, detail=str(exc)) from exc
-
-    conversation_id = request.conversation_id or save_conversation(
-        request.message, result["reply"]
-    )
-    return ChatResponse(
-        conversation_id=conversation_id,
-        reply=result["reply"],
-        model=result["model"],
-    )
-
-
+@app.post("/api/chat")
+async def chat(request: ChatRequest) -> dict[str,str]:
+    try: result = await chat_completion(request.message)
+    except AIProviderError as exc: raise HTTPException(status_code=503, detail=str(exc)) from exc
+    conversation_id = request.conversation_id or save_conversation(request.message,result["reply"])
+    return {"conversation_id":conversation_id,"reply":result["reply"],"model":result["model"]}
+@app.get("/api/workspaces")
+def workspaces() -> list[dict[str,str]]:
+    return list_workspaces()
+@app.post("/api/workspaces", status_code=201)
+def create_workspace(request: WorkspaceRequest) -> dict[str,str]:
+    try: return register(request.path,request.name)
+    except WorkspaceError as exc: raise HTTPException(status_code=400,detail=str(exc)) from exc
+    except Exception as exc:
+        if "UNIQUE constraint" in str(exc):
+            raise HTTPException(status_code=409,detail="This folder is already registered.") from exc
+        raise
+@app.get("/api/workspaces/{workspace_id}/files")
+def workspace_files(workspace_id: str,path: str=Query(default="",max_length=2000)) -> dict[str,object]:
+    try: return list_files(workspace_id,path)
+    except WorkspaceError as exc: raise HTTPException(status_code=400,detail=str(exc)) from exc
+@app.get("/api/workspaces/{workspace_id}/file")
+def workspace_file(workspace_id: str,path: str=Query(min_length=1,max_length=2000)) -> dict[str,str]:
+    try: return read_file(workspace_id,path)
+    except WorkspaceError as exc: raise HTTPException(status_code=400,detail=str(exc)) from exc
+@app.put("/api/workspaces/{workspace_id}/file")
+def save_workspace_file(workspace_id: str,path: str=Query(min_length=1,max_length=2000),
+                        request: FileWriteRequest=...) -> dict[str,str]:
+    try: return write_file(workspace_id,path,request.content)
+    except WorkspaceError as exc: raise HTTPException(status_code=400,detail=str(exc)) from exc
 @app.get("/")
-def root() -> dict[str, str]:
-    return {"name": "MODX", "docs": "/docs", "health": "/api/health"}
+def root() -> dict[str,str]:
+    return {"name":"MODX","docs":"/docs","health":"/api/health"}
