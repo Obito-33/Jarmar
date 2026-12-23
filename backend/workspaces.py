@@ -138,6 +138,8 @@ def restore_backup(workspace_id: str, relative_path: str, backup_id: str) -> dic
     if not re.fullmatch(r"\d{8}T\d{12}Z-" + re.escape(target.name) + r"\.bak", backup_id):
         raise WorkspaceError("Invalid backup identifier.")
     backup_dir = root / ".jarmar-backups"
+    if backup_dir.is_symlink() or not backup_dir.is_dir():
+        raise WorkspaceError("Backup folder is missing or not safe to access.")
     backup = backup_dir / backup_id
     try:
         backup_dir.resolve(strict=True).relative_to(root)
