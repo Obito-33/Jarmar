@@ -1,57 +1,50 @@
 # MODX — Personal Local AI Agent
 
-MODX is a localhost-first personal AI workspace for coding, project analysis, and computer-assisted workflows. The project is being built in small, testable milestones.
+MODX is a localhost-first personal AI workspace combining an authorized AI provider or local model server with a desktop interface and scoped local project tools.
 
-## v0.1 scope
-- FastAPI backend with a health endpoint.
-- Model configuration through environment variables (no API keys committed).
-- OpenAI-compatible chat endpoint for an authorized API provider or local model server.
-- SQLite conversation storage.
-- Desktop and Android clients are planned; they are not implemented in this milestone.
-
-## Repository layout
-```
-apps/
-  desktop/       # Desktop UI (planned)
-  mobile/        # Android client (planned)
-backend/
-  api/           # FastAPI routes
-  ai/            # Provider adapter and model routing
-  database/      # SQLite persistence
-docs/
-scripts/
-tests/
-```
+## Current milestone — v0.2
+- FastAPI backend, SQLite persistence and OpenAI-compatible chat.
+- React/Vite desktop dashboard.
+- Local workspace registration, file explorer, UTF-8 editor and save.
+- Path traversal and symlink-escape protection.
+- API credentials remain in local environment variables and are never returned to the UI.
 
 ## Requirements
 - Python 3.11+
-- An authorized OpenAI-compatible API endpoint, or a local model server exposing the same chat-completions API.
+- Node.js 20+
+- An authorized OpenAI-compatible endpoint or local model server.
 
-## Run the backend
-1. Create and activate a virtual environment.
-2. Install dependencies: `pip install -e .`
-3. Copy `.env.example` to `.env` and configure the provider.
-4. Start the server: `uvicorn backend.api.main:app --host 127.0.0.1 --port 8765`
-5. Open `http://127.0.0.1:8765/docs`.
+## Run on Windows
+Backend terminal, from repository root:
+```powershell
+py -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -e .
+Copy-Item .env.example .env
+uvicorn backend.api.main:app --host 127.0.0.1 --port 8765
+```
+Desktop terminal:
+```powershell
+cd apps/desktop
+npm install
+npm run dev
+```
+Open http://127.0.0.1:5173. Configure your provider in the local .env file. In Coding Agent, register a project using its absolute folder path.
 
-By default, the API binds to loopback only. Do not expose it to your LAN or the public internet without implementing authenticated device pairing.
-
-## Configuration
-See `.env.example`. Keep real credentials in your local `.env` file. Never commit API keys, passwords, tokens, or private user data.
-
-## Security principles
-- Localhost-only by default.
-- Provider credentials are read from environment variables.
-- No arbitrary shell or desktop-control endpoint is exposed in v0.1.
-- Later computer-control features must use explicit permissions, scoped actions, and confirmation for destructive operations.
+## Security
+- API binds to loopback only.
+- Only explicitly registered folders can be browsed or edited.
+- No arbitrary shell, mouse, keyboard, screen capture or remote-control endpoint is enabled.
+- Android pairing requires authenticated, encrypted, expiring sessions before network access.
+- Review AI-generated code before saving it.
 
 ## Roadmap
-1. Core API, model configuration, chat, and persistence.
-2. Desktop dashboard and project workspace.
-3. Repository indexing and code analysis.
-4. Permission-gated desktop automation.
-5. Android app and authenticated device pairing.
-6. PC/mobile task coordination.
+1. Core backend, chat, persistence and desktop dashboard — foundation implemented.
+2. Local project explorer and editor — foundation implemented.
+3. AI code suggestions with diff preview and explicit apply.
+4. GitHub repository analysis and branch-aware workflows.
+5. Permission-gated PC automation.
+6. Android app and secure device pairing.
+7. Audited automation and release packaging.
 
-## Status
-Early development. v0.1 is a backend foundation, not a complete Codex replacement.
+MODX is under active development; this is not full Codex feature parity.
