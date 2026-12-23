@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from backend.workspaces import IGNORED_NAMES, MAX_FILE_BYTES, WorkspaceError, _root
+from backend.web_static_analysis import analyze_css, analyze_html
 
 MAX_ANALYSIS_FILES = 500
 
@@ -62,7 +63,7 @@ def analyze_project(workspace_id: str) -> dict[str, Any]:
         except (OSError, RuntimeError, ValueError):
             continue
         suffix = file.suffix.lower()
-        if suffix not in {".py", ".json"}:
+        if suffix not in {".py", ".json", ".html", ".htm", ".css"}:
             continue
         if visited >= MAX_ANALYSIS_FILES:
             break
@@ -81,7 +82,7 @@ def analyze_project(workspace_id: str) -> dict[str, Any]:
             diagnostics.extend(found)
             if valid:
                 checked.append(name)
-        else:
+        elif suffix == ".json":
             try:
                 json.loads(source)
                 checked.append(name)
@@ -90,6 +91,12 @@ def analyze_project(workspace_id: str) -> dict[str, Any]:
                                     "severity": "error", "code": "JSON-SYNTAX",
                                     "message": exc.msg[:300],
                                     "fix_suggestion": "Correct the JSON syntax at the reported line and column; no automatic edit is proposed."})
+        elif suffix in {".html", ".htm"}:
+            diagnostics.extend(analyze_html(source, name))
+            checked.append(name)
+        elif suffix == ".css":
+            diagnostics.extend(analyze_css(source, name))
+            checked.append(name)
     errors = sum(item["severity"] == "error" for item in diagnostics)
     warnings = sum(item["severity"] == "warning" for item in diagnostics)
     return {
@@ -102,6 +109,6 @@ def analyze_project(workspace_id: str) -> dict[str, Any]:
         "diagnostics_truncated": len(diagnostics) > 500,
         "warnings": warnings,
         "errors": errors,
-        "unsupported_languages": ["C", "C++", "C#", "Java", "JavaScript", "R", "SQL", "Rust", "PHP", "Visual Basic", "Go", "TypeScript", "Swift", "Kotlin", "Ruby", "Dart", "MATLAB", "Fortran", "Delphi/Object Pascal", "HTML", "CSS", "Shell", "Perl", "Lua", "Haskell"],
+        "unsupported_languages": ["C", "C++", "C#", "Java", "JavaScript", "R", "SQL", "Rust", "PHP", "Visual Basic", "Go", "TypeScript", "Swift", "Kotlin", "Ruby", "Dart", "MATLAB", "Fortran", "Delphi/Object Pascal", "Shell", "Perl", "Lua", "Haskell"],
         "execution_performed": False,
     }
