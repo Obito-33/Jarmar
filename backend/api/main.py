@@ -1,6 +1,8 @@
 """JARMAR local-first FastAPI application."""
 from __future__ import annotations
 
+import asyncio
+import uuid
 from contextlib import asynccontextmanager
 from typing import AsyncIterator
 
@@ -55,6 +57,11 @@ class AgentTaskRequest(BaseModel):
     workspace_id: str = Field(min_length=1, max_length=100)
     task: str = Field(min_length=1, max_length=12000)
     provider_id: str | None = Field(default=None, max_length=100)
+    run_id: str | None = Field(default=None, max_length=64)
+    timeout_seconds: int = Field(default=180, ge=10, le=600)
+
+
+ACTIVE_AGENT_RUNS: dict[str, asyncio.Task] = {}
 
 
 class BackupRestoreRequest(BaseModel):
@@ -94,14 +101,50 @@ async def chat(request: ChatRequest) -> dict[str, str]:
 
 @app.post("/api/agent/run")
 async def agent_run(request: AgentTaskRequest) -> dict[str, object]:
+    run_id = request.run_id or str(uuid.uuid4())
+    if run_id in ACTIVE_AGENT_RUNS:
+        raise HTTPException(status_code=409, detail="That agent run ID is already active.")
+    task = asyncio.create_task(run_task(request.workspace_id, request.task, request.provider_id))
+    ACTIVE_AGENT_RUNS[run_id] = task
     try:
-        result = await run_task(request.workspace_id, request.task, request.provider_id)
+        result = await asyncio.wait_for(task, timeout=request.timeout_seconds)
+        result["run_id"] = save_agent_run(request.workspace_id, request.task, result)
+        return result
+    except asyncio.TimeoutError:
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+        result = {
+            "status": "timed_out",
+            "final": f"Stopped after {request.timeout_seconds} seconds. Any earlier file changes remain saved with backups where applicable.",
+            "steps": [],
+            "model": None,
+        }
+        result["run_id"] = save_agent_run(request.workspace_id, request.task, result)
+        return result
+    except asyncio.CancelledError:
+        result = {
+            "status": "cancelled",
+            "final": "Run stopped by user. Any earlier file changes remain saved with backups where applicable.",
+            "steps": [],
+            "model": None,
+        }
         result["run_id"] = save_agent_run(request.workspace_id, request.task, result)
         return result
     except AIProviderError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+    finally:
+        ACTIVE_AGENT_RUNS.pop(run_id, None)
+
+
+@app.post("/api/agent/cancel/{run_id}")
+async def cancel_agent_run(run_id: str) -> dict[str, str]:
+    task = ACTIVE_AGENT_RUNS.get(run_id)
+    if task is None or task.done():
+        raise HTTPException(status_code=404, detail="No active agent run with that ID.")
+    task.cancel()
+    return {"status": "cancellation_requested", "run_id": run_id}
 
 
 @app.get("/api/agent/history")
