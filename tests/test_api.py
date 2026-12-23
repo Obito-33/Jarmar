@@ -140,3 +140,36 @@ def test_workspace_static_analysis_is_non_executing(tmp_path, monkeypatch):
     assert bare_except["fix_suggestion"]
     assert data["fix_preview_count"] == 1
     assert data["automatic_fixes_applied"] == 0
+
+
+def test_workspace_static_analysis_checks_html_and_css_without_execution(tmp_path, monkeypatch):
+    monkeypatch.setenv("MODX_DATABASE_PATH", str(tmp_path / "web-analysis.sqlite3"))
+    project = tmp_path / "web-project"
+    project.mkdir()
+    (project / "index.html").write_text(
+        "<html><body><main><h1>Hello</body></html>", encoding="utf-8"
+    )
+    (project / "site.css").write_text(
+        "main { color: red; padding: calc(1rem + 2px);", encoding="utf-8"
+    )
+    with TestClient(app) as client:
+        workspace = client.post("/api/workspaces", json={"path": str(project)}).json()
+        response = client.get(f"/api/workspaces/{workspace['id']}/analyze")
+    assert response.status_code == 200
+    data = response.json()
+    assert data["execution_performed"] is False
+    assert {"index.html", "site.css"} <= set(data["checked"])
+    codes = {item["code"] for item in data["diagnostics"]}
+    assert "HTML-UNCLOSED-TAG" in codes
+    assert "CSS-UNCLOSED-OPEN" in codes
+    assert data["automatic_fixes_applied"] == 0
+
+
+def test_css_scanner_ignores_delimiters_inside_comments_and_strings():
+    from backend.web_static_analysis import analyze_css
+
+    findings = analyze_css(
+        '/* } ] ) */ .card { content: "}"; width: calc(100% - 2px); }',
+        "site.css",
+    )
+    assert findings == []
