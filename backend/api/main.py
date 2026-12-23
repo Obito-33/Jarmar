@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field
 from backend.ai.router import AIProviderError, chat_completion, get_model_status
 from backend.agent import run_task, validate_project
 from backend.database import init_db, list_agent_runs, list_workspaces, save_agent_run, save_conversation
-from backend.github import GitHubInspectionError, inspect_public_repository
+from backend.github import GitHubInspectionError, inspect_public_repository, list_public_branches
 from backend.workspaces import WorkspaceError, list_backups, list_files, read_file, register, restore_backup, write_file
 
 
@@ -63,6 +63,7 @@ class BackupRestoreRequest(BaseModel):
 
 class GitHubRequest(BaseModel):
     repository: str = Field(min_length=3, max_length=220)
+    branch: str | None = Field(default=None, max_length=255)
 
 
 @app.get("/api/health")
@@ -108,10 +109,18 @@ def agent_history(limit: int = Query(default=30, ge=1, le=100)) -> list[dict[str
     return list_agent_runs(limit)
 
 
+@app.get("/api/github/branches")
+async def github_branches(repository: str = Query(min_length=3, max_length=220)) -> dict[str, object]:
+    try:
+        return await list_public_branches(repository)
+    except GitHubInspectionError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
 @app.post("/api/github/analyze")
 async def github_analyze(request: GitHubRequest) -> dict[str, object]:
     try:
-        return await inspect_public_repository(request.repository)
+        return await inspect_public_repository(request.repository, request.branch)
     except GitHubInspectionError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
