@@ -14,7 +14,7 @@ from backend.ai.router import AIProviderError, chat_completion, get_model_status
 from backend.agent import run_task, validate_project
 from backend.database import init_db, list_agent_runs, list_workspaces, save_agent_run, save_conversation
 from backend.github import GitHubInspectionError, inspect_public_repository, list_public_branches
-from backend.languages import detect_languages, get_language, list_languages
+from backend.languages import check_toolchains, detect_languages, get_language, list_languages
 from backend.workspaces import WorkspaceError, list_backups, list_files, read_file, register, restore_backup, write_file
 
 
@@ -65,6 +65,14 @@ class AgentTaskRequest(BaseModel):
 ACTIVE_AGENT_RUNS: dict[str, asyncio.Task] = {}
 
 
+class LanguageDetectRequest(BaseModel):
+    paths: list[str] = Field(default_factory=list, max_length=5000)
+
+
+class LanguageToolchainRequest(BaseModel):
+    language_ids: list[str] = Field(default_factory=list, max_length=26)
+
+
 class BackupRestoreRequest(BaseModel):
     backup_id: str = Field(min_length=1, max_length=300)
 
@@ -94,11 +102,22 @@ def language_detail(language_id: str) -> dict[str, object]:
 
 
 @app.post("/api/languages/detect")
-def language_detect(request: dict[str, list[str]]) -> dict[str, object]:
-    paths = request.get("paths", [])
-    if not isinstance(paths, list) or any(not isinstance(path, str) for path in paths):
-        raise HTTPException(status_code=422, detail="paths must be an array of file paths.")
-    return detect_languages(paths)
+def language_detect(request: LanguageDetectRequest) -> dict[str, object]:
+    return detect_languages(request.paths)
+
+
+@app.get("/api/languages/toolchains")
+def language_toolchains() -> dict[str, object]:
+    """Check known compiler/tool names on the backend PATH without executing them."""
+    return check_toolchains()
+
+
+@app.post("/api/languages/toolchains/check")
+def language_toolchains_check(request: LanguageToolchainRequest) -> dict[str, object]:
+    try:
+        return check_toolchains(request.language_ids or None)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
 @app.get("/api/models")
