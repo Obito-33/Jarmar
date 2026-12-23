@@ -19,8 +19,8 @@ JARMAR is designed as one local-first agent with one goal box and a bounded tool
 - Implemented: safe PATH-only toolchain discovery, manifest-aware source/project detection, and structured beginner/intermediate/advanced/expert learning paths for all 26 profiles.
 - Implemented: PATH-only discovery of common LSP server executables for all 26 language profiles. This reports candidates and availability without launching servers.
 - Implemented: explicit POST endpoint for fixed, bounded compiler/tool version probes across the 26 profiles. It uses a hard-coded executable/argument map, no shell, a 3-second timeout, and does not run project code or install tools. It is opt-in rather than part of page load.
-- Implemented: PATH-only discovery of static-analysis tool candidates for all 26 language profiles, with per-language available/missing status. Discovery never launches or installs analyzers.
-- Still pending: actual LSP client/session integration, analyzer execution with safe per-tool argument profiles, documentation retrieval, and approval-gated project build/test runners.
+- Implemented: PATH-only discovery of static-analysis tool candidates for all 26 language profiles, with per-language available/missing status. Discovery never launches or installs analyzers.\n- Implemented: non-executing built-in project analysis for Python and JSON in registered workspaces. Python checks report syntax errors, bare except blocks, dynamic eval/exec calls and mutable default arguments; JSON is parsed safely. Desktop exposes an Analyze code safely action. Other languages are explicitly reported as not yet analyzed by the built-in engine.
+- Still pending: actual LSP client/session integration, additional language parsers and analyzer execution with safe per-tool argument profiles, documentation retrieval, and approval-gated project build/test runners.
 
 ## Remaining build sequence
 
