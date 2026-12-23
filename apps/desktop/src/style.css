@@ -18,3 +18,12 @@
 .oneshot-panel>button{justify-self:start;display:flex;align-items:center;gap:8px;padding:10px 15px;border:0;border-radius:10px;background:var(--accent);color:white;font-weight:650;cursor:pointer}
 .oneshot-panel>button:disabled{opacity:.55;cursor:not-allowed}
 .oneshot-result{white-space:pre-wrap;overflow-wrap:anywhere;padding:12px;border-radius:10px;background:var(--surface);color:var(--text);font:13px/1.55 ui-monospace,monospace}
+
+.agent-history-head{display:flex;align-items:center;justify-content:space-between;color:var(--muted);font:10px ui-monospace,monospace;letter-spacing:1px}
+.agent-history-head button{border:1px solid var(--line);background:transparent;color:var(--muted);padding:6px 9px;border-radius:7px;font-size:10px}
+.agent-history{display:grid;gap:6px;max-height:210px;overflow:auto}
+.agent-history-item{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 11px;border:1px solid var(--line);border-radius:9px;background:var(--surface)}
+.agent-history-item>div{min-width:0;display:grid;gap:4px}
+.agent-history-item b{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.agent-history-item small,.agent-history-item>span{font-size:9px;color:var(--muted)}
+.agent-history-item>span{flex-shrink:0;text-transform:uppercase}
