@@ -55,6 +55,10 @@ function CodingWorkspace({ selectedModel }: { selectedModel: string }) {
   const [listing, setListing] = useState<Listing | null>(null);
   const [filePath, setFilePath] = useState("");
   const [content, setContent] = useState("");
+  const [originalContent, setOriginalContent] = useState("");
+  const [showDiff, setShowDiff] = useState(false);
+  const [backups, setBackups] = useState<{id:string;created_at:string}[]>([]);
+  const [showBackups, setShowBackups] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
@@ -77,7 +81,7 @@ function CodingWorkspace({ selectedModel }: { selectedModel: string }) {
     setBusy(true); setNotice("");
     try {
       const data = await api<Listing>(`/api/workspaces/${id}/files?path=${encodeURIComponent(path)}`);
-      setListing(data); setSelected(id); setFilePath(""); setContent(""); setDirty(false);
+      setListing(data); setSelected(id); setFilePath(""); setContent(""); setOriginalContent(""); setDirty(false); setBackups([]); setShowBackups(false); setShowDiff(false);
     } catch (e) { setNotice(e instanceof Error ? e.message : "Could not browse folder."); }
     finally { setBusy(false); }
   }
@@ -86,7 +90,7 @@ function CodingWorkspace({ selectedModel }: { selectedModel: string }) {
     setBusy(true); setNotice("");
     try {
       const data = await api<{content:string}>(`/api/workspaces/${selected}/file?path=${encodeURIComponent(path)}`);
-      setFilePath(path); setContent(data.content); setDirty(false);
+      setFilePath(path); setContent(data.content); setOriginalContent(data.content); setDirty(false); setShowDiff(false); setShowBackups(false); setBackups([]);
     } catch (e) { setNotice(e instanceof Error ? e.message : "Could not open file."); }
     finally { setBusy(false); }
   }
@@ -131,13 +135,35 @@ function CodingWorkspace({ selectedModel }: { selectedModel: string }) {
     finally { setValidationBusy(false); }
   }
 
+  async function loadBackups() {
+    if (!selected || !filePath) return;
+    try {
+      const rows = await api<{id:string;created_at:string}[]>(`/api/workspaces/${selected}/backups?path=${encodeURIComponent(filePath)}`);
+      setBackups(rows); setShowBackups(true);
+    } catch (e) { setNotice(e instanceof Error ? e.message : "Could not load backups."); }
+  }
+  async function restoreBackup(backupId: string) {
+    if (!selected || !filePath) return;
+    if (!window.confirm(`Restore ${filePath} from this backup? The current file will first be backed up.`)) return;
+    setBusy(true); setNotice("");
+    try {
+      await api(`/api/workspaces/${selected}/restore?path=${encodeURIComponent(filePath)}`, {method:"POST",body:JSON.stringify({backup_id:backupId})});
+      const data = await api<{content:string}>(`/api/workspaces/${selected}/file?path=${encodeURIComponent(filePath)}`);
+      setContent(data.content); setOriginalContent(data.content); setDirty(false);
+      const rows = await api<{id:string;created_at:string}[]>(`/api/workspaces/${selected}/backups?path=${encodeURIComponent(filePath)}`);
+      setBackups(rows); setShowBackups(true);
+      setNotice("Backup restored. The previous version was preserved as a new backup.");
+    } catch (e) { setNotice(e instanceof Error ? e.message : "Restore failed."); }
+    finally { setBusy(false); }
+  }
+
   async function saveFile() {
     if (!selected || !filePath) return;
     setBusy(true); setNotice("");
     try {
       await api(`/api/workspaces/${selected}/file?path=${encodeURIComponent(filePath)}`,
         { method: "PUT", body: JSON.stringify({ content }) });
-      setDirty(false); setNotice("File saved successfully.");
+      setDirty(false); setOriginalContent(content); setShowDiff(false); setNotice("File saved successfully.");
     } catch (e) { setNotice(e instanceof Error ? e.message : "Save failed."); }
     finally { setBusy(false); }
   }
@@ -178,7 +204,9 @@ function CodingWorkspace({ selectedModel }: { selectedModel: string }) {
         </div>
       </aside>
       <div className="editor-panel">
-        <div className="editor-toolbar"><span><FileCode2 size={14}/>{filePath || "No file selected"}{dirty && <i> • unsaved</i>}</span><button onClick={()=>void saveFile()} disabled={!filePath || !dirty || busy}><Save size={14}/> Save</button></div>
+        <div className="editor-toolbar"><span><FileCode2 size={14}/>{filePath || "No file selected"}{dirty && <i> • unsaved</i>}</span><div className="editor-actions"><button onClick={()=>setShowDiff(v=>!v)} disabled={!filePath || !dirty}>{showDiff?"Hide preview":"Preview changes"}</button><button onClick={()=>void loadBackups()} disabled={!filePath}>Backups</button><button onClick={()=>void saveFile()} disabled={!filePath || !dirty || busy}><Save size={14}/> Save</button></div></div>
+        {showDiff&&<div className="diff-preview"><div><b>ORIGINAL</b><pre>{originalContent}</pre></div><div><b>PROPOSED</b><pre>{content}</pre></div></div>}
+        {showBackups&&<div className="backup-list"><b>BACKUP HISTORY · {filePath}</b>{backups.length?backups.map(item=><div key={item.id}><span>{item.created_at}</span><button onClick={()=>void restoreBackup(item.id)} disabled={busy}>Restore this version</button></div>):<small>No backups found for this file.</small>}</div>}
         <textarea className="code-editor" spellCheck={false} value={content} onChange={e=>{setContent(e.target.value);setDirty(true);}} placeholder="Choose a text file from the explorer to start editing..." />
         <div className="editor-status"><span>{filePath ? "UTF-8 · Local file" : "Ready"}</span><span>{content.length.toLocaleString()} characters</span></div>
       </div>
