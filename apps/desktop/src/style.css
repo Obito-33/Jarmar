@@ -27,3 +27,6 @@
 .agent-history-item b{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .agent-history-item small,.agent-history-item>span{font-size:9px;color:var(--muted)}
 .agent-history-item>span{flex-shrink:0;text-transform:uppercase}
+
+.model-select-label{display:grid;gap:6px;margin-top:10px;color:#9aa5b7;font-size:11px}
+.model-select-label select{max-width:100%;padding:8px 10px;border:1px solid #30394a;border-radius:8px;background:#111722;color:#e2e7f1;font:11px 'DM Sans'}
