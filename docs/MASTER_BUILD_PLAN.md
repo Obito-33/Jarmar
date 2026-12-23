@@ -7,13 +7,13 @@ JARMAR is designed as one local-first agent with one goal box and a bounded tool
 - Local FastAPI service and React desktop interface.
 - OpenAI-compatible model profiles, including local model servers; secrets remain in the local environment.
 - Explicitly registered workspace folders, safe text-file browsing and editing.
-- One-shot coding loop with bounded steps, path checks, file backups, public GitHub repository inspection, and local task history.
+- One-shot coding loop with bounded steps, path checks, file backups, public GitHub branch inspection, local task history, configurable timeouts and user cancellation.
 - CI for backend tests and desktop TypeScript/Vite builds.
 
 ## Remaining build sequence
 
 ### 1. Reliable agent core
-- Explicit plan and result objects, task cancellation, timeouts, retry policy, progress events, and persistent audit records.
+- Explicit plan and result objects, task cancellation and timeouts, and persistent audit records — cancellation and bounded timeout are implemented; retry policy and live progress events remain.
 - Read-only tools before write tools; generated patch preview and rollback.
 - Test/lint commands only from a fixed allow-list, with no arbitrary shell string execution.
 - Model capability profiles and provider health checks.
