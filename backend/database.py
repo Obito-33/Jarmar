@@ -21,6 +21,10 @@ def init_db() -> None:
         connection.execute("""CREATE TABLE IF NOT EXISTS workspaces (
             id TEXT PRIMARY KEY, name TEXT NOT NULL, path TEXT NOT NULL UNIQUE,
             created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)""")
+        connection.execute("""CREATE TABLE IF NOT EXISTS agent_runs (
+            id TEXT PRIMARY KEY, workspace_id TEXT NOT NULL, task TEXT NOT NULL,
+            status TEXT NOT NULL, final TEXT NOT NULL, steps_json TEXT NOT NULL,
+            model TEXT, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)""")
 
 def save_conversation(user_message: str, assistant_message: str) -> str:
     conversation_id = str(uuid.uuid4())
