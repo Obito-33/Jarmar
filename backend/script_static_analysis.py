@@ -31,7 +31,7 @@ def analyze_javascript(source: str, path: str) -> list[dict[str, Any]]:
         elif quote:
             if escaped:
                 escaped = False
-            elif ch == "\\\\":
+            elif ch == "\\":
                 escaped = True
             elif ch == quote:
                 quote = None
