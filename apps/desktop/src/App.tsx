@@ -61,6 +61,8 @@ function CodingWorkspace({ selectedModel }: { selectedModel: string }) {
   const [agentTask, setAgentTask] = useState("");
   const [agentBusy, setAgentBusy] = useState(false);
   const [agentResult, setAgentResult] = useState("");
+  const [validationResult, setValidationResult] = useState("");
+  const [validationBusy, setValidationBusy] = useState(false);
   const [agentHistory, setAgentHistory] = useState<{id:string;task:string;status:string;final:string;created_at:string;steps:{tool:string;status:string}[]}[]>([]);
 
   async function loadAgentHistory() {
@@ -114,6 +116,21 @@ function CodingWorkspace({ selectedModel }: { selectedModel: string }) {
     } catch (e) { setAgentResult(e instanceof Error ? e.message : "Agent task failed."); }
     finally { setAgentBusy(false); }
   }
+  async function runValidation() {
+    if (!selected || validationBusy) return;
+    setValidationBusy(true); setValidationResult("");
+    try {
+      const result = await api<{status:string;files_checked:number;checked:string[];errors:{path:string;error:string}[];execution_performed:boolean}>(`/api/workspaces/${selected}/validate`);
+      setValidationResult([
+        `Static validation: ${result.status.toUpperCase()}`,
+        `Files checked: ${result.files_checked}`,
+        `Project code executed: ${result.execution_performed ? "yes" : "no"}`,
+        ...result.errors.map(item => `ERROR ${item.path}: ${item.error}`),
+      ].join("\n"));
+    } catch (e) { setValidationResult(e instanceof Error ? e.message : "Validation failed."); }
+    finally { setValidationBusy(false); }
+  }
+
   async function saveFile() {
     if (!selected || !filePath) return;
     setBusy(true); setNotice("");
@@ -137,6 +154,8 @@ function CodingWorkspace({ selectedModel }: { selectedModel: string }) {
       <div><div className="eyebrow">ONE-SHOT AUTONOMOUS TASK</div><h2>Give JARMAR the goal. It handles the steps.</h2><p>It can inspect, search, create and update project files in this registered folder. Existing files get a backup first.</p></div>
       <textarea value={agentTask} onChange={e=>setAgentTask(e.target.value)} placeholder="Example: Inspect this project, find the startup bug, fix it, and update the README." rows={3}/>
       <button onClick={()=>void runOneShot()} disabled={!selected||!agentTask.trim()||agentBusy}><Sparkles size={15}/>{agentBusy?"Working through the task…":"Run task once"}</button>
+      <button className="secondary-action" onClick={()=>void runValidation()} disabled={!selected||validationBusy}><ShieldCheck size={15}/>{validationBusy?"Checking…":"Validate project safely"}</button>
+      {validationResult&&<pre className="oneshot-result">{validationResult}</pre>}
       {agentResult&&<pre className="oneshot-result">{agentResult}</pre>}
       <div className="agent-history-head"><b>RECENT TASK HISTORY</b><button onClick={()=>void loadAgentHistory()}>Refresh history</button></div>
       {agentHistory.length>0&&<div className="agent-history">{agentHistory.slice(0,8).map(run=><div className="agent-history-item" key={run.id}><div><b>{run.task}</b><small>{new Date(run.created_at+"Z").toLocaleString()} · {run.steps?.length||0} steps</small></div><span>{run.status}</span></div>)}</div>}
