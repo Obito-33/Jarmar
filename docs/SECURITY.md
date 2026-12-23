@@ -1,9 +1,10 @@
 # JARMAR Security Baseline
 
-- Bind the development API to 127.0.0.1 only.
+- Bind the development API to 127.0.0.1 only. The API rejects non-loopback clients, unexpected Host headers (mitigating DNS-rebinding-style browser requests), and cross-origin write requests. These controls are not general authentication and must not be treated as permission to expose the service on a network.
 - Keep .env out of Git; never commit API keys.
 - Workspace file access requires explicit registration of an existing directory.
 - Resolve paths and reject traversal and symlink escapes before file reads/writes.
+- Existing-file editor saves, agent writes and restores use a single atomic-write path. A path-specific backup is created before replacement; backup identifiers include a relative-path digest and random suffix so same-named files in different directories do not share history.
 - Limit editor file operations to UTF-8 text files up to 1 MB.
 - The coding agent must not execute arbitrary shell commands, install packages, delete files, publish/deploy, send external messages, or access arbitrary network resources.
 - Static validation and built-in analysis may parse Python AST and JSON only; they must not execute project code. Python quality diagnostics are conservative heuristics, not a complete security audit. Fix suggestions are advisory; previews do not modify files and no automatic fix is applied.\n- External analyzer executables are only discovered, not launched; third-party plugins/configuration may execute code and require a separate sandboxed runner before use.
