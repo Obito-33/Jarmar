@@ -9,6 +9,7 @@ JARMAR is designed as one local-first agent with one goal box and a bounded tool
 - Explicitly registered workspace folders, safe text-file browsing and editing.
 - One-shot coding loop with bounded steps, path checks, file backups, public GitHub branch inspection, local task history, configurable timeouts and user cancellation.
 - CI for backend tests and desktop TypeScript/Vite builds.
+- PC Control first milestone: browser-mediated screen preview started by an explicit click, browser permission picker, visible preview and stop control; no upload, recording or input injection.
 
 ## Remaining build sequence
 
@@ -25,7 +26,7 @@ JARMAR is designed as one local-first agent with one goal box and a bounded tool
 - Never push or merge without clear user approval.
 
 ### 3. PC companion
-- Local desktop companion with visible status and explicit screen-capture permission.
+- Local desktop companion with visible status and explicit screen-capture permission — browser-mediated local preview implemented.
 - User-approved, bounded mouse/keyboard action batches, app/window allow-lists, emergency stop, and action log.
 - No hidden monitoring, keystroke logging, credential entry, or unattended destructive actions.
 
