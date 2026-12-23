@@ -313,10 +313,12 @@ type LanguageInfo = {id:string;name:string;category:string;extensions:string[];t
 type ToolchainInfo = {id:string;name:string;available:string[];missing:string[];ready:boolean;status:string};
 type LanguageServerInfo = {id:string;available_servers:string[];candidates:string[];status:string;note:string};
 type ToolchainProbeInfo = {id:string;name:string;executable:string;available:boolean;version:string|null;status:string;detail:string|null};
+type AnalyzerInfo = {id:string;candidates:string[];available:string[];missing:string[];status:string};
 function LanguageIntelligence() {
   const [languages,setLanguages]=useState<LanguageInfo[]>([]);
   const [toolchains,setToolchains]=useState<ToolchainInfo[]>([]);
   const [languageServers,setLanguageServers]=useState<LanguageServerInfo[]>([]);
+  const [analyzers,setAnalyzers]=useState<AnalyzerInfo[]>([]);
   const [probes,setProbes]=useState<ToolchainProbeInfo[]>([]);
   const [probing,setProbing]=useState(false);
   const [busy,setBusy]=useState(false);
@@ -331,12 +333,13 @@ function LanguageIntelligence() {
   async function refresh() {
     setBusy(true);setError("");
     try {
-      const [catalogue,checks,servers]=await Promise.all([
+      const [catalogue,checks,servers,analysisTools]=await Promise.all([
         api<{languages:LanguageInfo[]}>("/api/languages"),
         api<{languages:ToolchainInfo[]}>("/api/languages/toolchains"),
-        api<{languages:LanguageServerInfo[]}>("/api/languages/servers")
+        api<{languages:LanguageServerInfo[]}>("/api/languages/servers"),
+        api<{languages:AnalyzerInfo[]}>("/api/languages/analyzers")
       ]);
-      setLanguages(catalogue.languages);setToolchains(checks.languages);setLanguageServers(servers.languages);
+      setLanguages(catalogue.languages);setToolchains(checks.languages);setLanguageServers(servers.languages);setAnalyzers(analysisTools.languages);
     } catch(e) {setError(e instanceof Error?e.message:"Could not load language intelligence.");}
     finally {setBusy(false);}
   }
@@ -344,16 +347,17 @@ function LanguageIntelligence() {
   const filtered=languages.filter(item=>(item.name+" "+item.category+" "+item.id).toLowerCase().includes(filter.toLowerCase()));
   const readyCount=toolchains.filter(item=>item.ready).length;
   return <section className="coding-layout">
-    <div className="coding-heading"><div><div className="eyebrow">MASTER PROGRAMMING KNOWLEDGE</div><h1>Language <em>Intelligence.</em></h1><p>26 language profiles, project detection hints, toolchains and LSP server discovery.</p></div><div className="coding-actions"><button onClick={()=>void refresh()} disabled={busy}><RefreshCw size={15}/>{busy?"Checking...":"Refresh checks"}</button><button onClick={()=>void probeVersions()} disabled={probing}><Code2 size={15}/>{probing?"Probing...":"Probe versions"}</button></div></div>
+    <div className="coding-heading"><div><div className="eyebrow">MASTER PROGRAMMING KNOWLEDGE</div><h1>Language <em>Intelligence.</em></h1><p>26 language profiles, project detection hints, toolchains, LSP servers and static analyzer discovery.</p></div><div className="coding-actions"><button onClick={()=>void refresh()} disabled={busy}><RefreshCw size={15}/>{busy?"Checking...":"Refresh checks"}</button><button onClick={()=>void probeVersions()} disabled={probing}><Code2 size={15}/>{probing?"Probing...":"Probe versions"}</button></div></div>
     <div className="repo-stats"><div><b>{languages.length}</b><small>Language profiles</small></div><div><b>{readyCount}/26</b><small>At least one tool found</small></div><div><b>Basic → Advanced</b><small>Learning target</small></div><div><b>PATH lookup</b><small>Safe tool check</small></div></div>
     <div className="project-register"><input value={filter} onChange={e=>setFilter(e.target.value)} placeholder="Search a programming language..."/></div>
     {error&&<div className="workspace-notice"><AlertCircle size={14}/>{error}</div>}
     <div className="module-grid">{filtered.map(item=>{
       const status=toolchains.find(x=>x.id===item.id);
       const server=languageServers.find(x=>x.id===item.id);
-      return <div key={item.id}><b>{item.name}</b><small>{item.category} · {item.paradigms.join(", ")}</small><small>Files: {item.extensions.join(" ")}</small><small>Tools found: {status?.available.join(", ")||"None detected"}</small><small>Missing tools: {status?.missing.join(", ")||"—"}</small><span className={status?.ready?"secure-pill":"workspace-footnote"}>{status?.ready?"Tool available":"Toolchain not detected"}</span><small>LSP server: {server?.available_servers.join(", ")||"Not detected"}</small><small>Server candidates: {server?.candidates.join(", ")||"—"}</small>{probes.filter(p=>p.id===item.id).map(p=><small key={p.id}>Version probe: {p.status}{p.version?` · ${p.version}`:""}{p.detail?` · ${p.detail}`:""}</small>)}<details><summary>Beginner → Expert roadmap</summary>{Object.entries(item.learning_path||{}).map(([level,topics])=><div key={level}><b>{level}</b><small>{topics.join(" · ")}</small></div>)}</details></div>;
+      const analyzer=analyzers.find(x=>x.id===item.id);
+      return <div key={item.id}><b>{item.name}</b><small>{item.category} · {item.paradigms.join(", ")}</small><small>Files: {item.extensions.join(" ")}</small><small>Tools found: {status?.available.join(", ")||"None detected"}</small><small>Missing tools: {status?.missing.join(", ")||"—"}</small><span className={status?.ready?"secure-pill":"workspace-footnote"}>{status?.ready?"Tool available":"Toolchain not detected"}</span><small>LSP server: {server?.available_servers.join(", ")||"Not detected"}</small><small>Server candidates: {server?.candidates.join(", ")||"—"}</small><small>Static analyzers: {analyzer?.available.join(", ")||"None detected"}</small><small>Analyzer candidates: {analyzer?.candidates.join(", ")||"—"}</small>{probes.filter(p=>p.id===item.id).map(p=><small key={p.id}>Version probe: {p.status}{p.version?` · ${p.version}`:""}{p.detail?` · ${p.detail}`:""}</small>)}<details><summary>Beginner → Expert roadmap</summary>{Object.entries(item.learning_path||{}).map(([level,topics])=><div key={level}><b>{level}</b><small>{topics.join(" · ")}</small></div>)}</details></div>;
     })}</div>
-    <p className="workspace-footnote"><ShieldCheck size={13}/> Discovery checks search PATH; version probes run fixed version commands only. JARMAR does not execute project code or install packages. Actual coding depth depends on the selected AI model, project documentation and available tools.</p>
+    <p className="workspace-footnote"><ShieldCheck size={13}/> Toolchain, LSP and analyzer discovery search PATH only; version probes run fixed version commands. No analyzer or project code is executed and no packages are installed. Actual coding depth depends on the selected AI model, project documentation and available tools.</p>
   </section>;
 }
 
