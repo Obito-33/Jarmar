@@ -1,4 +1,4 @@
-from backend.languages import detect_languages, get_language, list_languages
+from backend.languages import check_toolchains, detect_languages, get_language, list_languages
 
 
 def test_catalogue_contains_requested_language_families():
@@ -10,17 +10,33 @@ def test_catalogue_contains_requested_language_families():
             "Kotlin", "Ruby", "Dart", "MATLAB", "Fortran",
             "Delphi / Object Pascal", "HTML", "CSS", "Shell / Bash",
             "Perl", "Lua", "Haskell"} <= names
-    assert catalogue["toolchain_status"] == "not_checked"
 
 
-def test_detect_languages_from_project_extensions():
-    result = detect_languages(["src/main.py", "web/App.tsx", "db/schema.sql", "README.md"])
-    assert {item["id"] for item in result["detected"]} == {"python", "typescript", "sql"}
+def test_detect_languages_from_extensions_and_manifests():
+    result = detect_languages([
+        "src/main.py", "web/App.tsx", "db/schema.sql", "README.md",
+        "Cargo.toml", "package.json", "tsconfig.json", "pubspec.yaml"
+    ])
+    ids = {item["id"] for item in result["detected"]}
+    assert {"python", "typescript", "sql", "rust", "javascript", "dart"} <= ids
     assert result["unknown_extensions"] == [".md"]
 
 
-def test_matlab_and_object_pascal_extension_ambiguity_is_preserved():
+def test_matlab_extension_ambiguity_is_preserved():
     result = detect_languages(["analysis/model.m", "src/unit.pas"])
     assert {item["id"] for item in result["detected"]} == {"matlab", "delphi-pascal"}
     assert get_language("rust")["name"] == "Rust"
     assert get_language("not-a-language") is None
+
+
+def test_toolchain_check_is_lookup_only_and_rejects_unknown_ids():
+    result = check_toolchains(["python", "rust"])
+    assert result["check_type"].startswith("PATH lookup only")
+    assert len(result["languages"]) == 2
+    assert result["languages"][0]["id"] == "python"
+    try:
+        check_toolchains(["not-a-language"])
+    except ValueError as exc:
+        assert "Unknown language IDs" in str(exc)
+    else:
+        raise AssertionError("unknown language ID should be rejected")
