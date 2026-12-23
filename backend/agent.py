@@ -24,9 +24,9 @@ Available tool calls:
 {"tool":"list_files","args":{"path":""}}
 {"tool":"read_file","args":{"path":"relative/file"}}
 {"tool":"search_files","args":{"query":"text"}}
-{"tool":"inspect_github","args":{"repository":"owner/repository"}}
+{"tool":"inspect_github","args":{"repository":"owner/repository","branch":"optional-branch"}}
 {"tool":"write_file","args":{"path":"relative/file","content":"complete UTF-8 content"}}
-{"tool":"run_checks","args":{}}
+{"tool":"validate_project","args":{}}
 Run only detected fixed project checks; never install dependencies.
 When finished return {"final":"result","summary":["completed item"]}.
 Work only inside the registered workspace. Never read credentials or hidden folders.
@@ -176,7 +176,7 @@ async def run_task(
             elif tool == "search_files":
                 result = search_files(workspace_id, str(args.get("query", "")))
             elif tool == "inspect_github":
-                result = await inspect_public_repository(str(args.get("repository", "")))
+                result = await inspect_public_repository(str(args.get("repository", "")), str(args.get("branch", "")) or None)
             elif tool == "validate_project":
                 result = validate_project(workspace_id)
             elif tool == "write_file":
