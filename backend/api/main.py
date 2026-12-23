@@ -2,13 +2,16 @@
 from __future__ import annotations
 
 import asyncio
+import ipaddress
 import uuid
 from contextlib import asynccontextmanager
 from typing import AsyncIterator
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
+from starlette.middleware.base import BaseHTTPMiddleware
+from starlette.responses import JSONResponse
 
 from backend.ai.router import AIProviderError, chat_completion, get_model_status
 from backend.agent import run_task, validate_project
@@ -36,11 +39,41 @@ app = FastAPI(
 )
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://127.0.0.1:5173", "http://localhost:5173"],
+    allow_origins=["http://127.0.0.1:5173", "http://localhost:5173", "http://127.0.0.1:8765", "http://localhost:8765"],
     allow_credentials=False,
     allow_methods=["GET", "POST", "PUT"],
     allow_headers=["Content-Type"],
 )
+
+
+class LocalOnlyMiddleware(BaseHTTPMiddleware):
+    """Reject non-loopback clients, unexpected Host headers and cross-site writes."""
+
+    allowed_hosts = {"127.0.0.1", "localhost", "::1", "testserver"}
+    allowed_origins = {
+        "http://127.0.0.1:5173", "http://localhost:5173",
+        "http://127.0.0.1:8765", "http://localhost:8765",
+    }
+    write_methods = {"POST", "PUT", "PATCH", "DELETE"}
+
+    async def dispatch(self, request: Request, call_next):
+        host = (request.url.hostname or "").lower().strip("[]")
+        if host not in self.allowed_hosts:
+            return JSONResponse({"detail": "JARMAR API accepts localhost requests only."}, status_code=403)
+        client_host = request.client.host if request.client else ""
+        if client_host not in {"testclient", "testserver"}:
+            try:
+                if not ipaddress.ip_address(client_host).is_loopback:
+                    return JSONResponse({"detail": "Remote access is disabled; use this PC."}, status_code=403)
+            except ValueError:
+                return JSONResponse({"detail": "Unrecognized client address."}, status_code=403)
+        origin = request.headers.get("origin")
+        if request.method in self.write_methods and origin and origin not in self.allowed_origins:
+            return JSONResponse({"detail": "Cross-origin write requests are blocked."}, status_code=403)
+        return await call_next(request)
+
+
+app.add_middleware(LocalOnlyMiddleware)
 
 
 class ChatRequest(BaseModel):
