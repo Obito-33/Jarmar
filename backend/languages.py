@@ -59,6 +59,11 @@ _MANIFEST_HINTS: dict[str, tuple[str, ...]] = {
     "cmakelists.txt": ("c", "cpp"), "composer.lock": ("php",),
     "global.json": ("csharp", "visual-basic"),
 }
+_MANIFEST_SUFFIX_HINTS: dict[str, tuple[str, ...]] = {
+    ".csproj": ("csharp",), ".vbproj": ("visual-basic",),
+    ".dproj": ("delphi-pascal",), ".vcxproj": ("c", "cpp"),
+    ".rproj": ("r",), ".sln": ("csharp", "visual-basic"),
+}
 
 def list_languages() -> dict[str, Any]:
     return {
@@ -86,9 +91,10 @@ def detect_languages(paths: list[str]) -> dict[str, Any]:
         extension = path.suffix.lower()
         for language_id in _EXTENSION_INDEX.get(extension, []):
             evidence.setdefault(language_id, {"extensions": set(), "manifests": set()})["extensions"].add(str(raw_path))
-        for language_id in _MANIFEST_HINTS.get(name, ()):
+        manifest_ids = set(_MANIFEST_HINTS.get(name, ())) | set(_MANIFEST_SUFFIX_HINTS.get(extension, ()))
+        for language_id in manifest_ids:
             evidence.setdefault(language_id, {"extensions": set(), "manifests": set()})["manifests"].add(str(raw_path))
-        if extension and extension not in _EXTENSION_INDEX and name not in _MANIFEST_HINTS:
+        if extension and extension not in _EXTENSION_INDEX and name not in _MANIFEST_HINTS and extension not in _MANIFEST_SUFFIX_HINTS:
             unknown.append(extension)
     detected = []
     for language_id, sources in sorted(evidence.items()):
