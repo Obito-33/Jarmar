@@ -4,8 +4,6 @@ from __future__ import annotations
 import json
 import re
 import shutil
-import subprocess
-import sys
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -96,41 +94,43 @@ def parse_json(raw: str) -> dict[str, Any]:
     return result
 
 
-def run_checks(workspace_id: str) -> dict[str, Any]:
-    """Run fixed detected project checks without a shell or package installation."""
+
+def validate_project(workspace_id: str) -> dict[str, Any]:
+    """Perform non-executing Python and JSON syntax checks in the registered workspace."""
     _, root = _root(workspace_id)
-    candidates: list[tuple[str, list[str], Path]] = []
-    if (root / "pyproject.toml").is_file() and (root / "tests").is_dir():
-        candidates.append(("pytest", [sys.executable, "-m", "pytest", "-q"], root))
-    for package_file in (root / "package.json", root / "apps" / "desktop" / "package.json"):
-        if not package_file.is_file():
-            continue
-        try:
-            package = json.loads(package_file.read_text(encoding="utf-8"))
-        except (OSError, UnicodeDecodeError, json.JSONDecodeError):
-            continue
-        scripts = package.get("scripts", {}) if isinstance(package, dict) else {}
-        if isinstance(scripts, dict) and isinstance(scripts.get("build"), str):
-            candidates.append(("npm build", ["npm", "run", "build"], package_file.parent))
+    checked: list[str] = []
+    errors: list[dict[str, str]] = []
+    for file in root.rglob("*"):
+        if len(checked) + len(errors) >= 500:
             break
-    if not candidates:
-        return {"checks": [], "message": "No supported test/build configuration was detected."}
-    results: list[dict[str, Any]] = []
-    for name, command, cwd in candidates[:2]:
+        relative = file.relative_to(root)
+        if not file.is_file() or any(part.startswith(".") or part in IGNORED_NAMES for part in relative.parts):
+            continue
         try:
-            completed = subprocess.run(command, cwd=str(cwd), capture_output=True,
-                                       text=True, timeout=90, check=False, shell=False)
-            output = (completed.stdout + "\n" + completed.stderr).strip()
-            results.append({"name": name,
-                            "status": "passed" if completed.returncode == 0 else "failed",
-                            "exit_code": completed.returncode, "output": output[-6000:]})
-        except FileNotFoundError:
-            results.append({"name": name, "status": "unavailable",
-                            "output": "Required tool is not installed; JARMAR did not install it."})
-        except subprocess.TimeoutExpired:
-            results.append({"name": name, "status": "timed_out",
-                            "output": "Check exceeded the 90-second limit and was stopped."})
-    return {"checks": results, "all_passed": all(x["status"] == "passed" for x in results)}
+            file.resolve(strict=True).relative_to(root)
+        except (OSError, ValueError):
+            continue
+        suffix = file.suffix.lower()
+        if suffix == ".py":
+            try:
+                source = file.read_text(encoding="utf-8")
+                compile(source, str(relative), "exec", dont_inherit=True)
+                checked.append(relative.as_posix())
+            except (OSError, UnicodeDecodeError, SyntaxError) as exc:
+                errors.append({"path": relative.as_posix(), "error": str(exc)[:500]})
+        elif suffix == ".json":
+            try:
+                json.loads(file.read_text(encoding="utf-8"))
+                checked.append(relative.as_posix())
+            except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+                errors.append({"path": relative.as_posix(), "error": str(exc)[:500]})
+    return {
+        "status": "passed" if not errors else "failed",
+        "files_checked": len(checked) + len(errors),
+        "checked": checked[:100],
+        "errors": errors[:100],
+        "execution_performed": False,
+    }
 
 
 async def run_task(
@@ -172,8 +172,8 @@ async def run_task(
                 result = search_files(workspace_id, str(args.get("query", "")))
             elif tool == "inspect_github":
                 result = await inspect_public_repository(str(args.get("repository", "")))
-            elif tool == "run_checks":
-                result = run_checks(workspace_id)
+            elif tool == "validate_project":
+                result = validate_project(workspace_id)
             elif tool == "write_file":
                 path = safe_path(args.get("path", ""))
                 content = args.get("content")
@@ -193,7 +193,7 @@ async def run_task(
             else:
                 raise WorkspaceError(
                     "Unknown tool. Available: list_files, read_file, search_files, "
-                    "inspect_github, write_file, run_checks."
+                    "inspect_github, write_file, validate_project."
                 )
         except (WorkspaceError, GitHubInspectionError, OSError, ValueError) as exc:
             result = {"error": str(exc)}
