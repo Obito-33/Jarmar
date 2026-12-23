@@ -9,3 +9,12 @@
 @media(max-width:760px){.coding-layout{width:calc(100% - 26px);padding-top:25px}.coding-heading{align-items:flex-start;flex-direction:column}.project-register{flex-direction:column}.ide-shell{grid-template-columns:1fr;min-height:620px}.file-panel{border-right:0;border-bottom:1px solid #252d3a;max-height:230px}.code-editor{min-height:280px}.secure-pill{align-self:flex-start}}
 
 .repo-result{border:1px solid #2a3140;background:#101620;border-radius:11px;padding:18px;display:grid;gap:14px}.repo-title{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}.repo-title h2{font:600 20px 'Space Grotesk';margin:0 0 5px;color:#e7eaf3}.repo-title p{font-size:11px;color:#8792a5;margin:0}.repo-title a{font-size:10px;color:#bbaaff;text-decoration:none;white-space:nowrap}.repo-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.repo-stats>div{background:#171e2b;border:1px solid #283244;border-radius:8px;padding:11px;display:grid;gap:5px}.repo-stats b{font-size:13px;color:#e0e5ef}.repo-stats small{font-size:9px;color:#7f8ba0}.repo-result h3{font:600 11px 'DM Mono';letter-spacing:1px;color:#929db0;margin:4px 0 0}.repo-folders{display:flex;flex-wrap:wrap;gap:7px}.repo-folders span{display:flex;align-items:center;gap:6px;padding:7px 9px;border-radius:7px;background:#1b2030;color:#c4b5ff;font-size:10px}.readme-preview{max-height:220px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;background:#0b1018;border:1px solid #252d3a;border-radius:8px;padding:12px;color:#9eabc0;font:10px/1.6 'DM Mono';margin:0}@media(max-width:600px){.repo-stats{grid-template-columns:repeat(2,1fr)}.repo-title{flex-direction:column}}
+
+
+.oneshot-panel{display:grid;gap:12px;padding:20px;margin:0 0 18px;border:1px solid var(--line);border-radius:18px;background:var(--panel)}
+.oneshot-panel h2{margin:5px 0;font-size:18px}
+.oneshot-panel p{margin:0;color:var(--muted);font-size:13px;line-height:1.5}
+.oneshot-panel textarea{width:100%;resize:vertical;min-height:76px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--text);font:inherit}
+.oneshot-panel>button{justify-self:start;display:flex;align-items:center;gap:8px;padding:10px 15px;border:0;border-radius:10px;background:var(--accent);color:white;font-weight:650;cursor:pointer}
+.oneshot-panel>button:disabled{opacity:.55;cursor:not-allowed}
+.oneshot-result{white-space:pre-wrap;overflow-wrap:anywhere;padding:12px;border-radius:10px;background:var(--surface);color:var(--text);font:13px/1.55 ui-monospace,monospace}
