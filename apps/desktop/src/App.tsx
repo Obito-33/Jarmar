@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Activity, Bot, Code2, FolderKanban, Github, Laptop, MessageSquare,
   PanelLeftClose, Plus, Send, Settings2, ShieldCheck, Smartphone, Sparkles,
@@ -249,6 +249,64 @@ function CodingWorkspace({ selectedModel }: { selectedModel: string }) {
   </section>;
 }
 
+
+function PCControl() {
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const [sharing, setSharing] = useState(false);
+  const [message, setMessage] = useState("Screen sharing is off. Start it only when you are ready.");
+  async function startScreenPreview() {
+    if (!navigator.mediaDevices?.getDisplayMedia) {
+      setMessage("Screen capture is unavailable in this browser. Use a supported desktop browser on localhost.");
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
+      streamRef.current = stream;
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
+        await videoRef.current.play();
+      }
+      stream.getVideoTracks()[0]?.addEventListener("ended", () => {
+        streamRef.current = null;
+        setSharing(false);
+        setMessage("Screen sharing stopped by the browser.");
+      }, { once: true });
+      setSharing(true);
+      setMessage("Live preview is local to this browser. JARMAR is not uploading or recording it.");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Screen sharing was cancelled or unavailable.");
+    }
+  }
+  function stopScreenPreview() {
+    streamRef.current?.getTracks().forEach(track => track.stop());
+    streamRef.current = null;
+    if (videoRef.current) videoRef.current.srcObject = null;
+    setSharing(false);
+    setMessage("Screen sharing stopped.");
+  }
+  useEffect(() => () => {
+    streamRef.current?.getTracks().forEach(track => track.stop());
+  }, []);
+  return <section className="module-page">
+    <div className="module-icon"><Laptop size={24}/></div>
+    <div className="eyebrow">PC COMPANION · FIRST SAFE MILESTONE</div>
+    <h1>PC Control</h1>
+    <p>Start a user-approved screen preview. Your browser asks which screen or window to share; nothing starts in the background.</p>
+    <div style={{display:"flex",gap:12,flexWrap:"wrap",margin:"22px 0"}}>
+      <button onClick={()=>void startScreenPreview()} disabled={sharing}><Laptop size={15}/>{sharing?"Screen preview active":"Share screen preview"}</button>
+      <button className="secondary-action" onClick={stopScreenPreview} disabled={!sharing}>Stop sharing</button>
+    </div>
+    <video ref={videoRef} autoPlay muted playsInline style={{width:"100%",maxHeight:420,background:"#111",borderRadius:14,display:sharing?"block":"none"}} />
+    <div className="workspace-notice"><ShieldCheck size={14}/>{message}</div>
+    <div className="module-grid">
+      <div><b>Available now</b><small>User-triggered screen preview with browser permission and a stop control.</small></div>
+      <div><b>Not implemented yet</b><small>AI screen interpretation, mouse/keyboard actions, app allow-lists and action audit history.</small></div>
+    </div>
+    <p className="workspace-footnote"><ShieldCheck size={13}/> The preview stays in this browser tab. It is not sent to an AI provider, saved, or recorded by this feature.</p>
+  </section>;
+}
+
 export default function App() {
   const [active, setActive] = useState("AI Chat");
   const [health, setHealth] = useState<Health | null>(null);
@@ -301,7 +359,7 @@ export default function App() {
           <div className="messages">{messages.map((m,i)=><div className={"message "+m.role} key={i}><div className="message-avatar">{m.role==="assistant"?<Sparkles size={16}/>:"Y"}</div><div className="message-body"><div className="message-name">{m.role==="assistant"?"JARMAR Assistant":"You"}</div><p>{m.content}</p></div></div>)}{busy&&<div className="message assistant"><div className="message-avatar"><Sparkles size={16}/></div><div className="message-body"><div className="message-name">JARMAR Assistant</div><p className="typing">Thinking<span>.</span><span>.</span><span>.</span></p></div></div>}{error&&<div className="error-note"><Activity size={15}/>{error}</div>}</div>
           <div className="composer-wrap"><div className="composer"><textarea value={draft} onChange={e=>setDraft(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();void sendMessage();}}} placeholder="Give JARMAR a goal or ask a question..." rows={2}/><div className="composer-footer"><span>Enter to send · Shift + Enter for new line</span><button className="send-btn" onClick={()=>void sendMessage()} disabled={busy||!draft.trim()}><Send size={15}/> Send</button></div></div><div className="privacy-note"><ShieldCheck size={12}/> Provider requests go only to the endpoint you configure.</div></div>
         </section>
-      ):(
+      ):active==="PC Control"?<PCControl/>:(
         <section className="module-page"><div className="module-icon"><Sparkles size={24}/></div><div className="eyebrow">JARMAR DEVELOPMENT ROADMAP</div><h1>{active}</h1><p>{moduleInfo[active]?.desc||"This JARMAR module is being prepared."}</p><div className="module-grid">{(moduleInfo[active]?.items||["Connected to the JARMAR AI core","Permission controls","Activity and progress logs"]).map((item,i)=><div key={i}><ShieldCheck/><b>{item}</b><small>{i===0?"Planned capability":"Designed with explicit user control"}</small></div>)}</div></section>
       )}
     </main>
