@@ -1,6 +1,6 @@
 """SQLite persistence layer for MODX conversations and registered workspaces."""
 from __future__ import annotations
-import os, sqlite3, uuid
+import json, os, sqlite3, uuid
 from pathlib import Path
 
 def _database_path() -> Path:
@@ -47,3 +47,29 @@ def get_workspace(workspace_id: str) -> dict[str, str] | None:
     with _connect() as connection:
         row = connection.execute("SELECT id,name,path FROM workspaces WHERE id=?", (workspace_id,)).fetchone()
     return dict(row) if row else None
+
+
+def save_agent_run(workspace_id: str, task: str, result: dict) -> str:
+    run_id = str(uuid.uuid4())
+    with _connect() as connection:
+        connection.execute(
+            "INSERT INTO agent_runs (id,workspace_id,task,status,final,steps_json,model) VALUES (?,?,?,?,?,?,?)",
+            (run_id, workspace_id, task, str(result.get("status", "unknown")),
+             str(result.get("final", "")), json.dumps(result.get("steps", []), ensure_ascii=False),
+             result.get("model")),
+        )
+    return run_id
+
+
+def list_agent_runs(limit: int = 30) -> list[dict[str, object]]:
+    with _connect() as connection:
+        rows = connection.execute(
+            "SELECT id,workspace_id,task,status,final,steps_json,model,created_at "
+            "FROM agent_runs ORDER BY created_at DESC LIMIT ?", (max(1, min(limit, 100)),)
+        ).fetchall()
+    result = []
+    for row in rows:
+        item = dict(row)
+        item["steps"] = json.loads(item.pop("steps_json"))
+        result.append(item)
+    return result
