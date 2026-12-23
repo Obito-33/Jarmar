@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field
 
 from backend.ai.router import AIProviderError, chat_completion, get_model_status
 from backend.agent import run_task, validate_project
+from backend.analyzers import discover_analyzers
 from backend.database import init_db, list_agent_runs, list_workspaces, save_agent_run, save_conversation
 from backend.github import GitHubInspectionError, inspect_public_repository, list_public_branches
 from backend.languages import check_toolchains, detect_languages, get_language, list_languages
@@ -114,6 +115,20 @@ def language_toolchains_probe(request: LanguageToolchainRequest) -> dict[str, ob
     """Run fixed, bounded version probes for selected installed toolchains."""
     try:
         return probe_toolchains(request.language_ids or None)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.get("/api/languages/analyzers")
+def language_analyzers() -> dict[str, object]:
+    """Discover fixed static-analysis tool candidates on PATH without launching them."""
+    return discover_analyzers()
+
+
+@app.post("/api/languages/analyzers/check")
+def language_analyzers_check(request: LanguageToolchainRequest) -> dict[str, object]:
+    try:
+        return discover_analyzers(request.language_ids or None)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
