@@ -84,6 +84,7 @@ function CodingWorkspace({ selectedModel }: { selectedModel: string }) {
   const [notice, setNotice] = useState("");
   const [agentTask, setAgentTask] = useState("");
   const [agentBusy, setAgentBusy] = useState(false);
+  const [activeRunId, setActiveRunId] = useState("");
   const [agentResult, setAgentResult] = useState("");
   const [validationResult, setValidationResult] = useState("");
   const [validationBusy, setValidationBusy] = useState(false);
@@ -129,16 +130,27 @@ function CodingWorkspace({ selectedModel }: { selectedModel: string }) {
   }
   async function runOneShot() {
     if (!selected || !agentTask.trim() || agentBusy) return;
-    setAgentBusy(true); setAgentResult(""); setNotice("");
+    const runId = window.crypto.randomUUID();
+    setActiveRunId(runId); setAgentBusy(true); setAgentResult(""); setNotice("");
     try {
-      const result = await api<{status:string;final:string;plan?:string[];summary?:string[];steps?:{step:string;tool:string;status:string}[]}>("/api/agent/run", {
-        method: "POST", body: JSON.stringify({ workspace_id: selected, task: agentTask.trim(), provider_id: selectedModel || undefined })
+      const result = await api<{status:string;final:string;run_id?:string;plan?:string[];summary?:string[];steps?:{step:string;tool:string;status:string}[]}>("/api/agent/run", {
+        method: "POST", body: JSON.stringify({ workspace_id: selected, task: agentTask.trim(), provider_id: selectedModel || undefined, run_id: runId, timeout_seconds: 180 })
       });
-      setAgentResult([result.final, ...(result.plan?.length ? ["Plan:", ...result.plan.map((item,i)=>`${i+1}. ${item}`)] : []), ...(result.summary || []), `Steps completed: ${result.steps?.length || 0}`].join("\n"));
+      const planLines = result.plan?.map((item, index) => String(index + 1) + ". " + item) || [];
+      setAgentResult(["Status: " + result.status.toUpperCase(), result.final, ...(planLines.length ? ["Plan:", ...planLines] : []), ...(result.summary || []), "Steps completed: " + (result.steps?.length || 0)].join("\n"));
       await loadAgentHistory();
       if (listing) await browse(selected, listing.path);
     } catch (e) { setAgentResult(e instanceof Error ? e.message : "Agent task failed."); }
-    finally { setAgentBusy(false); }
+    finally { setAgentBusy(false); setActiveRunId(""); }
+  }
+
+  async function stopOneShot() {
+    if (!activeRunId) return;
+    try {
+      await api("/api/agent/cancel/" + activeRunId, { method: "POST" });
+    } catch (e) {
+      setNotice(e instanceof Error ? e.message : "Could not stop the agent run.");
+    }
   }
   async function runValidation() {
     if (!selected || validationBusy) return;
@@ -200,6 +212,7 @@ function CodingWorkspace({ selectedModel }: { selectedModel: string }) {
       <div><div className="eyebrow">ONE-SHOT AUTONOMOUS TASK</div><h2>Give JARMAR the goal. It handles the steps.</h2><p>It can inspect, search, create and update project files in this registered folder. Existing files get a backup first.</p></div>
       <textarea value={agentTask} onChange={e=>setAgentTask(e.target.value)} placeholder="Example: Inspect this project, find the startup bug, fix it, and update the README." rows={3}/>
       <button onClick={()=>void runOneShot()} disabled={!selected||!agentTask.trim()||agentBusy}><Sparkles size={15}/>{agentBusy?"Working through the task…":"Run task once"}</button>
+      {agentBusy&&<button className="secondary-action" onClick={()=>void stopOneShot()} disabled={!activeRunId}>Stop current task</button>}
       <button className="secondary-action" onClick={()=>void runValidation()} disabled={!selected||validationBusy}><ShieldCheck size={15}/>{validationBusy?"Checking…":"Validate project safely"}</button>
       {validationResult&&<pre className="oneshot-result">{validationResult}</pre>}
       {agentResult&&<pre className="oneshot-result">{agentResult}</pre>}
