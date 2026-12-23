@@ -24,6 +24,12 @@ class _TagChecker(HTMLParser):
         tag = tag.lower()
         for pos in range(len(self.stack) - 1, -1, -1):
             if self.stack[pos][0] == tag:
+                for unclosed, line in self.stack[pos + 1:]:
+                    if unclosed not in self.OPTIONAL:
+                        self.items.append({"path": self.path, "line": line, "column": 1,
+                                           "severity": "warning", "code": "HTML-UNCLOSED-TAG",
+                                           "message": f"Opening <{unclosed}> tag was not closed before </{tag}>.",
+                                           "fix_suggestion": f"Close </{unclosed}> before closing </{tag}>."})
                 del self.stack[pos:]
                 return
         self.items.append({"path": self.path, "line": self.getpos()[0], "column": self.getpos()[1] + 1,
@@ -87,7 +93,7 @@ def analyze_css(source: str, path: str) -> list[dict[str, Any]]:
             i += 2
             column += 2
             continue
-        elif ch in ("\\", "'", '"' ):
+        elif ch in ("'", '"'):
             quote = ch
             quote_at = (line, column)
         elif ch in "([{":
