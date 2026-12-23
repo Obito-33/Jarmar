@@ -135,3 +135,8 @@ def test_workspace_static_analysis_is_non_executing(tmp_path, monkeypatch):
     assert data["errors"] == 1
     codes = {item["code"] for item in data["diagnostics"]}
     assert {"PY-MUTABLE-DEFAULT", "PY-DYNAMIC-CODE", "PY-BARE-EXCEPT", "JSON-SYNTAX"} <= codes
+    bare_except = next(item for item in data["diagnostics"] if item["code"] == "PY-BARE-EXCEPT")
+    assert bare_except["preview"] == {"before": "except:", "after": "except Exception:"}
+    assert bare_except["fix_suggestion"]
+    assert data["fix_preview_count"] == 1
+    assert data["automatic_fixes_applied"] == 0
