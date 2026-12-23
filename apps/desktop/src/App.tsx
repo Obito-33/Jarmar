@@ -33,6 +33,21 @@ async function api<T>(path: string, init?: RequestInit): Promise<T> {
   return data as T;
 }
 
+function GitHubInspector() {
+  const [repository,setRepository]=useState("Obito-33/Jarmar");
+  const [result,setResult]=useState<{full_name:string;description:string|null;default_branch:string;language:string|null;stars:number;file_count:number;top_level:string[];readme_excerpt:string;url:string}|null>(null);
+  const [busy,setBusy]=useState(false); const [error,setError]=useState("");
+  async function inspect(){setBusy(true);setError("");try{const data=await api<typeof result>("/api/github/analyze",{method:"POST",body:JSON.stringify({repository})});setResult(data);}catch(e){setError(e instanceof Error?e.message:"GitHub analysis failed.");}finally{setBusy(false);}}
+  return <section className="coding-layout"><div className="coding-heading"><div><div className="eyebrow">READ-ONLY REPOSITORY INSPECTION</div><h1>Understand your <em>repository.</em></h1><p>Inspect public GitHub repository metadata, structure and README without cloning it.</p></div><span className="secure-pill"><ShieldCheck size={14}/> Read-only</span></div>
+  <div className="project-register"><input value={repository} onChange={e=>setRepository(e.target.value)} placeholder="owner/repository or GitHub URL"/><button onClick={()=>void inspect()} disabled={busy||!repository.trim()}><Github size={15}/>{busy?"Inspecting...":"Analyze repository"}</button></div>
+  {error&&<div className="workspace-notice"><AlertCircle size={14}/>{error}</div>}
+  {result&&<div className="repo-result"><div className="repo-title"><div><h2>{result.full_name}</h2><p>{result.description||"No description provided."}</p></div><a href={result.url} target="_blank" rel="noreferrer">Open on GitHub ↗</a></div>
+  <div className="repo-stats"><div><b>{result.language||"Unknown"}</b><small>Primary language</small></div><div><b>{result.default_branch}</b><small>Default branch</small></div><div><b>{result.file_count.toLocaleString()}</b><small>Tree entries</small></div><div><b>{result.stars.toLocaleString()}</b><small>Stars</small></div></div>
+  <h3>Top-level structure</h3><div className="repo-folders">{result.top_level.map(name=><span key={name}><Folder size={14}/>{name}</span>)}</div>
+  <h3>README preview</h3><pre className="readme-preview">{result.readme_excerpt||"No README file found."}</pre></div>}
+  <p className="workspace-footnote"><ShieldCheck size={13}/> Public repositories only in this version. This feature reads repository metadata and file structure; it does not push commits or access private repositories.</p></section>;
+}
+
 function CodingWorkspace() {
   const [projects, setProjects] = useState<Workspace[]>([]);
   const [selected, setSelected] = useState("");
@@ -171,7 +186,7 @@ export default function App() {
     <main className="main">
       <header className="topbar"><div className="crumb">MODX <span>/</span> {active}</div><div className="top-actions"><div className={"connection "+(health?"online":"offline")}><span/>{connectionLabel}</div><button className="icon-btn" onClick={()=>setShowSettings(v=>!v)} title="Settings"><Settings2 size={18}/></button></div></header>
       {showSettings&&<section className="settings-panel"><b>Connection settings</b><p>Backend URL: <code>{API}</code></p><p>Provider: {model?.provider||"Not available"}</p><p>Model: {modelLabel}</p><p className="muted">Configure credentials in your local .env file. MODX never displays your API key.</p></section>}
-      {(active==="Coding Agent"||active==="Workspace")?<CodingWorkspace/>:active==="AI Chat"?(
+      {(active==="Coding Agent"||active==="Workspace")?<CodingWorkspace/>:active==="GitHub Agent"?<GitHubInspector/>:active==="AI Chat"?(
         <section className="chat-layout">
           <div className="chat-heading"><div><div className="eyebrow"><span className="pulse"/> YOUR AI WORKSPACE</div><h1>What are we building <em>today?</em></h1><p>One workspace for ideas, code, projects and automation.</p></div><div className="model-chip"><Bot size={15}/><span>{modelLabel}</span></div></div>
           <div className="messages">{messages.map((m,i)=><div className={"message "+m.role} key={i}><div className="message-avatar">{m.role==="assistant"?<Sparkles size={16}/>:"Y"}</div><div className="message-body"><div className="message-name">{m.role==="assistant"?"MODX Assistant":"You"}</div><p>{m.content}</p></div></div>)}{busy&&<div className="message assistant"><div className="message-avatar"><Sparkles size={16}/></div><div className="message-body"><div className="message-name">MODX Assistant</div><p className="typing">Thinking<span>.</span><span>.</span><span>.</span></p></div></div>}{error&&<div className="error-note"><Activity size={15}/>{error}</div>}</div>
