@@ -173,3 +173,40 @@ def test_css_scanner_ignores_delimiters_inside_comments_and_strings():
         "site.css",
     )
     assert findings == []
+
+
+def test_workspace_static_analysis_checks_javascript_and_typescript(tmp_path, monkeypatch):
+    monkeypatch.setenv("MODX_DATABASE_PATH", str(tmp_path / "script-analysis.sqlite3"))
+    project = tmp_path / "script-project"
+    project.mkdir()
+    (project / "good.ts").write_text(
+        'const message = "brace } in string"; // } ignored\\n'
+        'export function greet(name: string) { return `hello ${name}`; }\\n',
+        encoding="utf-8",
+    )
+    (project / "broken.jsx").write_text(
+        'function App() { return <div>broken</div>; // comment\\n'
+        'const value = "unfinished;\\n',
+        encoding="utf-8",
+    )
+    with TestClient(app) as client:
+        workspace = client.post("/api/workspaces", json={"path": str(project)}).json()
+        response = client.get(f"/api/workspaces/{workspace['id']}/analyze")
+    assert response.status_code == 200
+    data = response.json()
+    assert data["execution_performed"] is False
+    assert {"good.ts", "broken.jsx"} <= set(data["checked"])
+    codes = {item["code"] for item in data["diagnostics"]}
+    assert "JS-UNTERMINATED-STRING" in codes
+    assert "JS-UNCLOSED-OPEN" in codes
+    assert data["automatic_fixes_applied"] == 0
+
+
+def test_javascript_scanner_ignores_delimiters_inside_comments_and_strings():
+    from backend.script_static_analysis import analyze_javascript
+
+    findings = analyze_javascript(
+        'const text = " } ] ) "; /* } ] ) */ function run() { return `ok`; } // }\\n',
+        "app.js",
+    )
+    assert findings == []
