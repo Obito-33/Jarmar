@@ -10,11 +10,11 @@ function Stop-OwnedProcess([string]$PidFile, [string]$ExpectedFragment) {
     if (-not [int]::TryParse($raw, [ref]$processId)) { return }
     $proc = Get-CimInstance Win32_Process -Filter "ProcessId = $processId" -ErrorAction SilentlyContinue
     if ($null -ne $proc -and $proc.CommandLine -like "*$ExpectedFragment*") {
-        Stop-Process -Id $processId -Force -ErrorAction SilentlyContinue
-        Write-Host "Stopped JARMAR process $processId"
+        & taskkill.exe /PID $processId /T /F | Out-Null
+        Write-Host "Stopped JARMAR process tree $processId"
     }
 }
 
-Stop-OwnedProcess (Join-Path $Runtime "desktop.pid") "vite"
+Stop-OwnedProcess (Join-Path $Runtime "desktop.pid") "npm.cmd run dev"
 Stop-OwnedProcess (Join-Path $Runtime "backend.pid") "uvicorn backend.api.main:app"
 Write-Host "JARMAR stop request completed. Any process not started by this launcher was left untouched."
