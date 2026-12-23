@@ -39,6 +39,7 @@ app.add_middleware(
 class ChatRequest(BaseModel):
     message: str = Field(min_length=1, max_length=20000)
     conversation_id: str | None = Field(default=None, max_length=100)
+    provider_id: str | None = Field(default=None, max_length=100)
 
 
 class WorkspaceRequest(BaseModel):
@@ -53,6 +54,7 @@ class FileWriteRequest(BaseModel):
 class AgentTaskRequest(BaseModel):
     workspace_id: str = Field(min_length=1, max_length=100)
     task: str = Field(min_length=1, max_length=12000)
+    provider_id: str | None = Field(default=None, max_length=100)
 
 
 class GitHubRequest(BaseModel):
@@ -72,7 +74,7 @@ def models() -> dict[str, object]:
 @app.post("/api/chat")
 async def chat(request: ChatRequest) -> dict[str, str]:
     try:
-        result = await chat_completion(request.message)
+        result = await chat_completion(request.message, request.provider_id)
     except AIProviderError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     conversation_id = request.conversation_id or save_conversation(
@@ -88,7 +90,7 @@ async def chat(request: ChatRequest) -> dict[str, str]:
 @app.post("/api/agent/run")
 async def agent_run(request: AgentTaskRequest) -> dict[str, object]:
     try:
-        result = await run_task(request.workspace_id, request.task)
+        result = await run_task(request.workspace_id, request.task, request.provider_id)
         result["run_id"] = save_agent_run(request.workspace_id, request.task, result)
         return result
     except AIProviderError as exc:
