@@ -90,7 +90,7 @@ function CodingWorkspace({ selectedModel }: { selectedModel: string }) {
   const [validationResult, setValidationResult] = useState("");
   const [validationBusy, setValidationBusy] = useState(false);
   const [analysisBusy, setAnalysisBusy] = useState(false);
-  const [analysisResult, setAnalysisResult] = useState("");
+  const [analysisResult, setAnalysisResult] = useState<{status:string;files_checked:number;warnings:number;errors:number;fix_preview_count:number;automatic_fixes_applied:number;unsupported_languages:string[];diagnostics_truncated:boolean;execution_performed:boolean;diagnostics:{path:string;line:number;column?:number;severity:string;code:string;message:string;fix_suggestion?:string;preview?:{before:string;after:string}}[]} | null>(null);
   const [agentHistory, setAgentHistory] = useState<{id:string;task:string;status:string;final:string;created_at:string;steps:{tool:string;status:string}[]}[]>([]);
 
   async function loadAgentHistory() {
@@ -172,12 +172,13 @@ function CodingWorkspace({ selectedModel }: { selectedModel: string }) {
 
   async function runStaticAnalysis() {
     if (!selected || analysisBusy) return;
-    setAnalysisBusy(true); setAnalysisResult("");
+    setAnalysisBusy(true); setAnalysisResult(null);
     try {
-      const result = await api<{status:string;files_checked:number;warnings:number;errors:number;diagnostics:{path:string;line:number;severity:string;code:string;message:string}[];execution_performed:boolean}>(`/api/workspaces/${selected}/analyze`);
-      setAnalysisResult([`Static analysis: ${result.status.toUpperCase()}`,`Files checked: ${result.files_checked}`,`Errors: ${result.errors} · Warnings: ${result.warnings}`,`Project code executed: ${result.execution_performed ? "yes" : "no"}`,...result.diagnostics.map(item => `${item.severity.toUpperCase()} ${item.path}:${item.line} [${item.code}] ${item.message}`)].join("\n"));
-    } catch (e) { setAnalysisResult(e instanceof Error ? e.message : "Static analysis failed."); }
-    finally { setAnalysisBusy(false); }
+      const result = await api<NonNullable<typeof analysisResult>>(`/api/workspaces/${selected}/analyze`);
+      setAnalysisResult(result);
+    } catch (e) {
+      setAnalysisResult({status:"request_failed",files_checked:0,warnings:0,errors:1,fix_preview_count:0,automatic_fixes_applied:0,unsupported_languages:[],diagnostics_truncated:false,execution_performed:false,diagnostics:[{path:"",line:0,severity:"error",code:"ANALYSIS-REQUEST",message:e instanceof Error ? e.message : "Static analysis failed."}]});
+    } finally { setAnalysisBusy(false); }
   }
 
   async function loadBackups() {
@@ -228,7 +229,20 @@ function CodingWorkspace({ selectedModel }: { selectedModel: string }) {
       {agentBusy&&<button className="secondary-action" onClick={()=>void stopOneShot()} disabled={!activeRunId}>Stop current task</button>}
       <button className="secondary-action" onClick={()=>void runValidation()} disabled={!selected||validationBusy}><ShieldCheck size={15}/>{validationBusy?"Checking…":"Validate project safely"}</button>
       <button className="secondary-action" onClick={()=>void runStaticAnalysis()} disabled={!selected||analysisBusy}><Code2 size={15}/>{analysisBusy?"Analyzing…":"Analyze code safely"}</button>
-      {analysisResult&&<pre className="oneshot-result">{analysisResult}</pre>}
+      {analysisResult&&<div className="oneshot-result">
+        <b>Static analysis: {analysisResult.status.toUpperCase()}</b>
+        <p>Files checked: {analysisResult.files_checked} · Errors: {analysisResult.errors} · Warnings: {analysisResult.warnings}</p>
+        <p>Review-only previews: {analysisResult.fix_preview_count} · Automatic fixes applied: {analysisResult.automatic_fixes_applied}</p>
+        <p>Project code executed: {analysisResult.execution_performed?"Yes":"No"}</p>
+        {analysisResult.diagnostics.map((item,index)=><div className="analysis-diagnostic" key={item.code+"-"+item.path+"-"+item.line+"-"+index}>
+          <b>{item.severity.toUpperCase()} · {item.code}</b><small>{item.path}{item.line?":"+item.line+(item.column?":"+item.column:""):""}</small>
+          <p>{item.message}</p>
+          {item.fix_suggestion&&<p><strong>Suggestion:</strong> {item.fix_suggestion}</p>}
+          {item.preview&&<div className="analysis-preview"><small>REVIEW ONLY — proposed text</small><pre>- {item.preview.before}{"\n"}+ {item.preview.after}</pre></div>}
+        </div>)}
+        {analysisResult.diagnostics_truncated&&<p>Some diagnostics were omitted because the result limit was reached.</p>}
+        {analysisResult.unsupported_languages.length>0&&<p>Built-in parser coverage is currently limited to Python and JSON. Other language profiles are registered, but are not parsed by this analyzer yet.</p>}
+      </div>}
       {validationResult&&<pre className="oneshot-result">{validationResult}</pre>}
       {agentResult&&<pre className="oneshot-result">{agentResult}</pre>}
       <div className="agent-history-head"><b>RECENT TASK HISTORY</b><button onClick={()=>void loadAgentHistory()}>Refresh history</button></div>
