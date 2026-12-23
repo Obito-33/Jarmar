@@ -88,7 +88,9 @@ function CodingWorkspace({ selectedModel }: { selectedModel: string }) {
   const [activeRunId, setActiveRunId] = useState("");
   const [agentResult, setAgentResult] = useState("");
   const [validationResult, setValidationResult] = useState("");
-  const [validationBusy, setValidationBusy] = useState(false);\n  const [analysisBusy, setAnalysisBusy] = useState(false);\n  const [analysisResult, setAnalysisResult] = useState("");
+  const [validationBusy, setValidationBusy] = useState(false);
+  const [analysisBusy, setAnalysisBusy] = useState(false);
+  const [analysisResult, setAnalysisResult] = useState("");
   const [agentHistory, setAgentHistory] = useState<{id:string;task:string;status:string;final:string;created_at:string;steps:{tool:string;status:string}[]}[]>([]);
 
   async function loadAgentHistory() {
@@ -173,7 +175,7 @@ function CodingWorkspace({ selectedModel }: { selectedModel: string }) {
     setAnalysisBusy(true); setAnalysisResult("");
     try {
       const result = await api<{status:string;files_checked:number;warnings:number;errors:number;diagnostics:{path:string;line:number;severity:string;code:string;message:string}[];execution_performed:boolean}>(`/api/workspaces/${selected}/analyze`);
-      setAnalysisResult([`Static analysis: ${result.status.toUpperCase()}`,`Files checked: ${result.files_checked}`,`Errors: ${result.errors} · Warnings: ${result.warnings}`,`Project code executed: ${result.execution_performed ? "yes" : "no"}`,...result.diagnostics.map(item => `${item.severity.toUpperCase()} ${item.path}:${item.line} [${item.code}] ${item.message}`)].join("\\n"));
+      setAnalysisResult([`Static analysis: ${result.status.toUpperCase()}`,`Files checked: ${result.files_checked}`,`Errors: ${result.errors} · Warnings: ${result.warnings}`,`Project code executed: ${result.execution_performed ? "yes" : "no"}`,...result.diagnostics.map(item => `${item.severity.toUpperCase()} ${item.path}:${item.line} [${item.code}] ${item.message}`)].join("\n"));
     } catch (e) { setAnalysisResult(e instanceof Error ? e.message : "Static analysis failed."); }
     finally { setAnalysisBusy(false); }
   }
@@ -224,7 +226,9 @@ function CodingWorkspace({ selectedModel }: { selectedModel: string }) {
       <textarea value={agentTask} onChange={e=>setAgentTask(e.target.value)} placeholder="Example: Inspect this project, find the startup bug, fix it, and update the README." rows={3}/>
       <button onClick={()=>void runOneShot()} disabled={!selected||!agentTask.trim()||agentBusy}><Sparkles size={15}/>{agentBusy?"Working through the task…":"Run task once"}</button>
       {agentBusy&&<button className="secondary-action" onClick={()=>void stopOneShot()} disabled={!activeRunId}>Stop current task</button>}
-      <button className="secondary-action" onClick={()=>void runValidation()} disabled={!selected||validationBusy}><ShieldCheck size={15}/>{validationBusy?"Checking…":"Validate project safely"}</button>\n      <button className="secondary-action" onClick={()=>void runStaticAnalysis()} disabled={!selected||analysisBusy}><Code2 size={15}/>{analysisBusy?"Analyzing…":"Analyze code safely"}</button>\n      {analysisResult&&<pre className="oneshot-result">{analysisResult}</pre>}
+      <button className="secondary-action" onClick={()=>void runValidation()} disabled={!selected||validationBusy}><ShieldCheck size={15}/>{validationBusy?"Checking…":"Validate project safely"}</button>
+      <button className="secondary-action" onClick={()=>void runStaticAnalysis()} disabled={!selected||analysisBusy}><Code2 size={15}/>{analysisBusy?"Analyzing…":"Analyze code safely"}</button>
+      {analysisResult&&<pre className="oneshot-result">{analysisResult}</pre>}
       {validationResult&&<pre className="oneshot-result">{validationResult}</pre>}
       {agentResult&&<pre className="oneshot-result">{agentResult}</pre>}
       <div className="agent-history-head"><b>RECENT TASK HISTORY</b><button onClick={()=>void loadAgentHistory()}>Refresh history</button></div>
