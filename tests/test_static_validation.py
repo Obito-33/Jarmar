@@ -14,7 +14,8 @@ def test_validate_project_checks_python_and_json_without_execution(tmp_path, mon
 
     assert result["status"] == "failed"
     assert result["files_checked"] == 3
-    assert result["errors"] == 1
+    assert result["error_count"] == 1
+    assert result["errors"][0]["path"] == "bad.py"
     assert any(item["path"] == "bad.py" and item["code"] == "PY-SYNTAX" for item in result["diagnostics"])
     assert result["execution_performed"] is False
 
@@ -28,7 +29,8 @@ def test_validate_project_reports_success_for_valid_files(tmp_path, monkeypatch)
 
     assert result["status"] == "passed"
     assert result["files_checked"] == 2
-    assert result["errors"] == 0
+    assert result["error_count"] == 0
+    assert result["errors"] == []
     assert result["diagnostics"] == []
     assert result["execution_performed"] is False
 
