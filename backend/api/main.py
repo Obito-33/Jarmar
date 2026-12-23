@@ -16,6 +16,7 @@ from backend.database import init_db, list_agent_runs, list_workspaces, save_age
 from backend.github import GitHubInspectionError, inspect_public_repository, list_public_branches
 from backend.languages import check_toolchains, detect_languages, get_language, list_languages
 from backend.language_servers import discover_language_servers
+from backend.toolchain_probe import probe_toolchains
 from backend.workspaces import WorkspaceError, list_backups, list_files, read_file, register, restore_backup, write_file
 
 
@@ -104,6 +105,15 @@ def language_toolchains() -> dict[str, object]:
 def language_toolchains_check(request: LanguageToolchainRequest) -> dict[str, object]:
     try:
         return check_toolchains(request.language_ids or None)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.post("/api/languages/toolchains/probe")
+def language_toolchains_probe(request: LanguageToolchainRequest) -> dict[str, object]:
+    """Run fixed, bounded version probes for selected installed toolchains."""
+    try:
+        return probe_toolchains(request.language_ids or None)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
