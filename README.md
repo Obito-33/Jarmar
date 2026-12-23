@@ -18,7 +18,10 @@ JARMAR is a localhost-first personal AI workspace combining authorized AI provid
 - Node.js 20+
 - An authorized OpenAI-compatible endpoint or local model server.
 
-## Run on Windows
+## Run on Windows (one-click local launcher)
+From the repository root, double-click `scripts\\start-jarmar.bat` or run `powershell -ExecutionPolicy Bypass -File .\\scripts\\Start-JARMAR.ps1`. The first launch creates `.venv`, installs backend dependencies and installs desktop npm dependencies if missing. Later launches reuse them. The launcher starts both services on loopback, waits for readiness, and writes logs/PIDs to the ignored `.jarmar-runtime` folder. Open http://127.0.0.1:5173. To stop only launcher-owned processes, run `powershell -ExecutionPolicy Bypass -File .\\scripts\\Stop-JARMAR.ps1`.
+
+Manual setup remains available:
 Backend terminal, from repository root:
 ```powershell
 py -m venv .venv
@@ -54,5 +57,6 @@ Open http://127.0.0.1:5173. Configure a provider in the local .env file. In Codi
 7. Permission-gated PC automation — pending.
 8. Android app and secure device pairing — pending.
 9. Audited automation and release packaging — pending.
+10. Windows local start/stop launcher with readiness checks and logs — implemented.
 
 JARMAR is under active development; this is not full Codex feature parity.
