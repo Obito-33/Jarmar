@@ -41,6 +41,8 @@ def search_files(workspace_id: str, query: str) -> dict[str, Any]:
         if len(found) >= 30 or scanned >= 1200: break
         rel = file.relative_to(root)
         if not file.is_file() or any(p.startswith(".") or p in IGNORED_NAMES for p in rel.parts): continue
+        try: file.resolve(strict=True).relative_to(root)
+        except (OSError, ValueError): continue
         if file.name.lower() in BLOCKED or file.stat().st_size > 200000: continue
         scanned += 1
         try: lines = file.read_text(encoding="utf-8").splitlines()
