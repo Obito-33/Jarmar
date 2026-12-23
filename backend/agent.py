@@ -61,14 +61,14 @@ def parse_json(raw: str) -> dict[str, Any]:
     if not isinstance(result, dict): raise AIProviderError("Model returned an invalid agent instruction.")
     return result
 
-async def run_task(workspace_id: str, task: str) -> dict[str, Any]:
+async def run_task(workspace_id: str, task: str, provider_id: str | None = None) -> dict[str, Any]:
     if not task.strip(): raise ValueError("Task cannot be empty.")
     _root(workspace_id)
     messages = [{"role":"system","content":SYSTEM},
                 {"role":"user","content":f"Goal: {task.strip()[:12000]}\\nInspect the project and complete the goal."}]
     log = []
     for step in range(1, MAX_STEPS + 1):
-        response = await agent_completion(messages)
+        response = await agent_completion(messages, provider_id)
         decision = parse_json(response["reply"])
         tool = decision.get("tool")
         if not tool:
