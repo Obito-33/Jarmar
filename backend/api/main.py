@@ -8,7 +8,7 @@ from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
-from backend.ai.router import AIProviderError, chat_completion, get_model_status
+from backend.ai.router import AIProviderError, chat_completion, get_model_status\nfrom backend.agent import run_task
 from backend.database import init_db, list_workspaces, save_conversation
 from backend.github import GitHubInspectionError, inspect_public_repository
 from backend.workspaces import WorkspaceError, list_files, read_file, register, write_file
@@ -21,7 +21,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
 
 
 app = FastAPI(
-    title="MODX Local Agent API",
+    title="JARMAR Local Agent API",
     version="0.2.0",
     description="Local-first personal AI workspace API.",
     lifespan=lifespan,
@@ -49,13 +49,13 @@ class FileWriteRequest(BaseModel):
     content: str = Field(max_length=1_000_000)
 
 
-class GitHubRequest(BaseModel):
+class AgentTaskRequest(BaseModel):\n    workspace_id: str = Field(min_length=1, max_length=100)\n    task: str = Field(min_length=1, max_length=12000)\n\n\nclass GitHubRequest(BaseModel):
     repository: str = Field(min_length=3, max_length=220)
 
 
 @app.get("/api/health")
 def health() -> dict[str, str]:
-    return {"status": "ok", "app": "MODX", "version": "0.2.0"}
+    return {"status": "ok", "app": "JARMAR", "version": "0.2.0"}
 
 
 @app.get("/api/models")
@@ -79,7 +79,7 @@ async def chat(request: ChatRequest) -> dict[str, str]:
     }
 
 
-@app.post("/api/github/analyze")
+@app.post("/api/agent/run")\nasync def agent_run(request: AgentTaskRequest) -> dict[str, object]:\n    try:\n        return await run_task(request.workspace_id, request.task)\n    except AIProviderError as exc:\n        raise HTTPException(status_code=503, detail=str(exc)) from exc\n    except ValueError as exc:\n        raise HTTPException(status_code=400, detail=str(exc)) from exc\n\n\n@app.post("/api/github/analyze")
 async def github_analyze(request: GitHubRequest) -> dict[str, object]:
     try:
         return await inspect_public_repository(request.repository)
@@ -140,4 +140,4 @@ def save_workspace_file(
 
 @app.get("/")
 def root() -> dict[str, str]:
-    return {"name": "MODX", "docs": "/docs", "health": "/api/health"}
+    return {"name": "JARMAR", "docs": "/docs", "health": "/api/health"}
