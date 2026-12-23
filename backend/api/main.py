@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field
 
 from backend.ai.router import AIProviderError, chat_completion, get_model_status
 from backend.agent import run_task
-from backend.database import init_db, list_workspaces, save_conversation
+from backend.database import init_db, list_agent_runs, list_workspaces, save_agent_run, save_conversation
 from backend.github import GitHubInspectionError, inspect_public_repository
 from backend.workspaces import WorkspaceError, list_files, read_file, register, write_file
 
@@ -88,11 +88,18 @@ async def chat(request: ChatRequest) -> dict[str, str]:
 @app.post("/api/agent/run")
 async def agent_run(request: AgentTaskRequest) -> dict[str, object]:
     try:
-        return await run_task(request.workspace_id, request.task)
+        result = await run_task(request.workspace_id, request.task)
+        result["run_id"] = save_agent_run(request.workspace_id, request.task, result)
+        return result
     except AIProviderError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.get("/api/agent/history")
+def agent_history(limit: int = Query(default=30, ge=1, le=100)) -> list[dict[str, object]]:
+    return list_agent_runs(limit)
 
 
 @app.post("/api/github/analyze")
