@@ -210,3 +210,20 @@ def test_javascript_scanner_ignores_delimiters_inside_comments_and_strings():
         "app.js",
     )
     assert findings == []
+
+
+def test_api_rejects_untrusted_host_header():
+    with TestClient(app) as client:
+        response = client.get("/api/health", headers={"host": "attacker.example"})
+    assert response.status_code == 403
+
+
+def test_api_rejects_cross_origin_write_requests(tmp_path, monkeypatch):
+    monkeypatch.setenv("MODX_DATABASE_PATH", str(tmp_path / "origin.sqlite3"))
+    with TestClient(app) as client:
+        response = client.post(
+            "/api/workspaces",
+            headers={"origin": "https://attacker.example"},
+            json={"path": str(tmp_path)},
+        )
+    assert response.status_code == 403
