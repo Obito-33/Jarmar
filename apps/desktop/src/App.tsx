@@ -57,7 +57,7 @@ function CodingWorkspace() {
   const [content, setContent] = useState("");
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState("");
+  const [notice, setNotice] = useState("");\n  const [agentTask, setAgentTask] = useState("");\n  const [agentBusy, setAgentBusy] = useState(false);\n  const [agentResult, setAgentResult] = useState("");
 
   async function loadProjects() {
     const rows = await api<Workspace[]>("/api/workspaces");
@@ -94,7 +94,7 @@ function CodingWorkspace() {
     } catch (e) { setNotice(e instanceof Error ? e.message : "Could not register folder."); }
     finally { setBusy(false); }
   }
-  async function saveFile() {
+  async function runOneShot() {\n    if (!selected || !agentTask.trim() || agentBusy) return;\n    setAgentBusy(true); setAgentResult(""); setNotice("");\n    try {\n      const result = await api<{status:string;final:string;summary?:string[];steps?:{step:string;tool:string;status:string}[]}>("/api/agent/run", { method:"POST", body:JSON.stringify({workspace_id:selected,task:agentTask.trim()}) });\n      setAgentResult(result.final + (result.summary?.length ? "\\n\\n" + result.summary.map(x=>"• "+x).join("\\n") : "") + "\\n\\nSteps: " + (result.steps?.length || 0));\n      if (listing) await browse(selected, listing.path);\n    } catch(e) { setAgentResult(e instanceof Error ? e.message : "Agent task failed."); }\n    finally { setAgentBusy(false); }\n  }\n  async function saveFile() {
     if (!selected || !filePath) return;
     setBusy(true); setNotice("");
     try {
@@ -108,12 +108,12 @@ function CodingWorkspace() {
   useEffect(() => { if (selected && !listing) void browse(selected); }, [selected]);
   const crumbs = listing?.path ? listing.path.split("/") : [];
   return <section className="coding-layout">
-    <div className="coding-heading"><div><div className="eyebrow">LOCAL PROJECT WORKSPACE</div><h1>Build with <em>MODX.</em></h1><p>Open a local folder, inspect files, edit code and save safely.</p></div><span className="secure-pill"><ShieldCheck size={14}/> Scoped file access</span></div>
+    <div className="coding-heading"><div><div className="eyebrow">LOCAL PROJECT WORKSPACE</div><h1>Build with <em>JARMAR.</em></h1><p>Give one goal and let JARMAR inspect, plan and make safe project changes in one run.</p></div><span className="secure-pill"><ShieldCheck size={14}/> Scoped file access</span></div>
     <div className="project-register">
       <input value={folderPath} onChange={e=>setFolderPath(e.target.value)} placeholder="Absolute folder path (example: C:\\Users\\You\\Projects\\app)" />
       <button onClick={()=>void registerFolder()} disabled={busy || !folderPath.trim()}><Plus size={15}/> Add folder</button>
     </div>
-    <div className="ide-shell">
+    <div className="oneshot-panel">\n      <div><div className="eyebrow">ONE-SHOT AUTONOMOUS TASK</div><h2>Give JARMAR the goal. It handles the steps.</h2><p>It can inspect, search, create and update project files in this registered folder. Existing files get a backup first.</p></div>\n      <textarea value={agentTask} onChange={e=>setAgentTask(e.target.value)} placeholder="Example: Inspect this project, find the startup bug, fix it, and update the README." rows={3}/>\n      <button onClick={()=>void runOneShot()} disabled={!selected||!agentTask.trim()||agentBusy}><Sparkles size={15}/>{agentBusy?"Working through the task…":"Run task once"}</button>\n      {agentResult&&<pre className="oneshot-result">{agentResult}</pre>}\n    </div>\n    <div className="ide-shell">
       <aside className="file-panel">
         <div className="file-panel-head"><b>PROJECTS</b><button className="icon-btn" onClick={()=>void loadProjects()} title="Refresh"><RefreshCw size={14}/></button></div>
         <select value={selected} onChange={e=>void browse(e.target.value)} aria-label="Select project">
@@ -137,7 +137,7 @@ function CodingWorkspace() {
       </div>
     </div>
     {notice && <div className="workspace-notice"><AlertCircle size={14}/>{notice}</div>}
-    <p className="workspace-footnote"><ShieldCheck size={13}/> MODX can only access folders you register. No terminal commands or automatic code execution are enabled.</p>
+    <p className="workspace-footnote"><ShieldCheck size={13}/> JARMAR can only access registered folders. It cannot run shell commands, delete files, publish, or send external messages.</p>
   </section>;
 }
 
@@ -145,7 +145,7 @@ export default function App() {
   const [active, setActive] = useState("AI Chat");
   const [health, setHealth] = useState<Health | null>(null);
   const [model, setModel] = useState<ModelStatus | null>(null);
-  const [messages, setMessages] = useState<Message[]>([{ role:"assistant", content:"Welcome to MODX. Your personal AI workspace is ready to connect to a configured model. What would you like to work on?" }]);
+  const [messages, setMessages] = useState<Message[]>([{ role:"assistant", content:"Welcome to JARMAR. Give me one goal and I will handle the permitted steps in one run." }]);
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -177,19 +177,19 @@ export default function App() {
   };
   return <div className="shell">
     <aside className="sidebar">
-      <div className="brand"><div className="brand-mark"><Sparkles size={19}/></div><div><b>MODX</b><small>PERSONAL AI SYSTEM</small></div><button className="icon-btn collapse"><PanelLeftClose size={17}/></button></div>
-      <button className="new-chat" onClick={()=>{setMessages([{role:"assistant",content:"New MODX conversation. What are we building today?"}]);setActive("AI Chat");}}><Plus size={16}/> New conversation</button>
+      <div className="brand"><div className="brand-mark"><Sparkles size={19}/></div><div><b>JARMAR</b><small>PERSONAL AI SYSTEM</small></div><button className="icon-btn collapse"><PanelLeftClose size={17}/></button></div>
+      <button className="new-chat" onClick={()=>{setMessages([{role:"assistant",content:"New JARMAR conversation. What are we building today?"}]);setActive("AI Chat");}}><Plus size={16}/> New conversation</button>
       <div className="nav-label">WORKSPACE</div>
       <nav>{nav.map(item=><button key={item.label} className={active===item.label?"nav-item selected":"nav-item"} onClick={()=>setActive(item.label)}><item.icon size={17}/><span>{item.label}</span>{item.label==="AI Chat"&&<i/>}</button>)}</nav>
-      <div className="sidebar-bottom"><div className="local-card"><ShieldCheck size={16}/><div><b>Local-first mode</b><small>API bound to localhost</small></div></div><button className="nav-item" onClick={()=>setShowSettings(v=>!v)}><Settings2 size={17}/> Settings</button><div className="profile"><div className="avatar">M</div><div><b>MODX User</b><small>Personal workspace</small></div><span className="dots">•••</span></div></div>
+      <div className="sidebar-bottom"><div className="local-card"><ShieldCheck size={16}/><div><b>Local-first mode</b><small>API bound to localhost</small></div></div><button className="nav-item" onClick={()=>setShowSettings(v=>!v)}><Settings2 size={17}/> Settings</button><div className="profile"><div className="avatar">M</div><div><b>JARMAR User</b><small>Personal workspace</small></div><span className="dots">•••</span></div></div>
     </aside>
     <main className="main">
-      <header className="topbar"><div className="crumb">MODX <span>/</span> {active}</div><div className="top-actions"><div className={"connection "+(health?"online":"offline")}><span/>{connectionLabel}</div><button className="icon-btn" onClick={()=>setShowSettings(v=>!v)} title="Settings"><Settings2 size={18}/></button></div></header>
+      <header className="topbar"><div className="crumb">JARMAR <span>/</span> {active}</div><div className="top-actions"><div className={"connection "+(health?"online":"offline")}><span/>{connectionLabel}</div><button className="icon-btn" onClick={()=>setShowSettings(v=>!v)} title="Settings"><Settings2 size={18}/></button></div></header>
       {showSettings&&<section className="settings-panel"><b>Connection settings</b><p>Backend URL: <code>{API}</code></p><p>Provider: {model?.provider||"Not available"}</p><p>Model: {modelLabel}</p><p className="muted">Configure credentials in your local .env file. MODX never displays your API key.</p></section>}
       {(active==="Coding Agent"||active==="Workspace")?<CodingWorkspace/>:active==="GitHub Agent"?<GitHubInspector/>:active==="AI Chat"?(
         <section className="chat-layout">
           <div className="chat-heading"><div><div className="eyebrow"><span className="pulse"/> YOUR AI WORKSPACE</div><h1>What are we building <em>today?</em></h1><p>One workspace for ideas, code, projects and automation.</p></div><div className="model-chip"><Bot size={15}/><span>{modelLabel}</span></div></div>
-          <div className="messages">{messages.map((m,i)=><div className={"message "+m.role} key={i}><div className="message-avatar">{m.role==="assistant"?<Sparkles size={16}/>:"Y"}</div><div className="message-body"><div className="message-name">{m.role==="assistant"?"MODX Assistant":"You"}</div><p>{m.content}</p></div></div>)}{busy&&<div className="message assistant"><div className="message-avatar"><Sparkles size={16}/></div><div className="message-body"><div className="message-name">MODX Assistant</div><p className="typing">Thinking<span>.</span><span>.</span><span>.</span></p></div></div>}{error&&<div className="error-note"><Activity size={15}/>{error}</div>}</div>
+          <div className="messages">{messages.map((m,i)=><div className={"message "+m.role} key={i}><div className="message-avatar">{m.role==="assistant"?<Sparkles size={16}/>:"Y"}</div><div className="message-body"><div className="message-name">{m.role==="assistant"?"JARMAR Assistant":"You"}</div><p>{m.content}</p></div></div>)}{busy&&<div className="message assistant"><div className="message-avatar"><Sparkles size={16}/></div><div className="message-body"><div className="message-name">MODX Assistant</div><p className="typing">Thinking<span>.</span><span>.</span><span>.</span></p></div></div>}{error&&<div className="error-note"><Activity size={15}/>{error}</div>}</div>
           <div className="composer-wrap"><div className="composer"><textarea value={draft} onChange={e=>setDraft(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();void sendMessage();}}} placeholder="Ask MODX to help you build something..." rows={2}/><div className="composer-footer"><span>Enter to send · Shift + Enter for new line</span><button className="send-btn" onClick={()=>void sendMessage()} disabled={busy||!draft.trim()}><Send size={15}/> Send</button></div></div><div className="privacy-note"><ShieldCheck size={12}/> Provider requests go only to the endpoint you configure.</div></div>
         </section>
       ):(
